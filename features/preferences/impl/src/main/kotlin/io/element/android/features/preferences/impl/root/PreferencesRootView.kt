@@ -246,6 +246,12 @@ private fun AppSettingsSection(
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Lock())),
             onClick = onOpenLockScreenSettings,
         )
+        ListItem(
+            content = { Text(stringResource(R.string.screen_settings_show_favourites_at_top)) },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.PinSolid())),
+            trailingContent = ListItemContent.Switch(checked = state.showFavouriteRoomsAtTop),
+            onClick = { state.eventSink(PreferencesRootEvent.SetShowFavouriteRoomsAtTop(!state.showFavouriteRoomsAtTop)) },
+        )
         if (state.showLocationSettings) {
             ListItem(
                 content = { Text(stringResource(id = CommonStrings.common_location_sharing)) },

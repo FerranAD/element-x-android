@@ -35,6 +35,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.user.toMatrixUser
 import io.element.android.libraries.matrix.ui.components.switchaccount.OtherAccount
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.MessageTextSize
 import io.element.android.libraries.sessionstorage.api.SessionData
 import io.element.android.libraries.sessionstorage.api.SessionStore
@@ -65,6 +66,7 @@ class PreferencesRootPresenter(
     private val sessionStore: SessionStore,
     private val matrixClientProvider: MatrixClientProvider,
     private val appPreferencesStore: AppPreferencesStore,
+    private val sessionPreferencesStore: SessionPreferencesStore,
     private val userStatusPresenter: Presenter<UserStatusState>,
     private val preferencesAccountPresenter: Presenter<PreferencesAccountState>,
     @SessionCoroutineScope
@@ -142,6 +144,8 @@ class PreferencesRootPresenter(
 
         val isLocationServiceAvailable by remember { locationService.isServiceAvailable() }.collectAsState()
 
+        val showFavouriteRoomsAtTop by remember { sessionPreferencesStore.showFavouriteRoomsAtTop() }.collectAsState(true)
+
         fun handleEvent(event: PreferencesRootEvent) {
             when (event) {
                 is PreferencesRootEvent.OnVersionInfoClick -> {
@@ -149,6 +153,9 @@ class PreferencesRootPresenter(
                 }
                 PreferencesRootEvent.ToggleOtherAccountsExpanded -> coroutineScope.launch {
                     appPreferencesStore.setOtherAccountsExpanded(!isOtherAccountsSectionExpanded)
+                }
+                is PreferencesRootEvent.SetShowFavouriteRoomsAtTop -> sessionCoroutineScope.launch {
+                    sessionPreferencesStore.setShowFavouriteRoomsAtTop(event.show)
                 }
                 is PreferencesRootEvent.SetTheme -> sessionCoroutineScope.launch {
                     when (event.theme) {
@@ -177,6 +184,7 @@ class PreferencesRootPresenter(
             showLabsItem = showLabsItem,
             showLocationSettings = isLocationServiceAvailable,
             snackbarMessage = snackbarMessage,
+            showFavouriteRoomsAtTop = showFavouriteRoomsAtTop,
             eventSink = ::handleEvent,
         )
     }

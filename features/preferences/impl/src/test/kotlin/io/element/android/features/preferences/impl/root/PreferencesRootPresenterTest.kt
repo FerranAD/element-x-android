@@ -48,6 +48,7 @@ import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.test
 import kotlinx.collections.immutable.toImmutableList
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -387,6 +388,19 @@ class PreferencesRootPresenterTest {
         }
     }
 
+    @Test
+    fun `present - changing favourite grouping persists the preference`() = runTest {
+        val sessionPreferencesStore = InMemorySessionPreferencesStore()
+        createPreferencesRootPresenter(sessionPreferencesStore = sessionPreferencesStore).test {
+            val initialState = awaitFirstItem()
+            assertThat(initialState.showFavouriteRoomsAtTop).isTrue()
+            initialState.eventSink(PreferencesRootEvent.SetShowFavouriteRoomsAtTop(false))
+            consumeItemsUntilPredicate { !it.showFavouriteRoomsAtTop }
+            assertThat(sessionPreferencesStore.showFavouriteRoomsAtTop().first()).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private suspend fun <T> ReceiveTurbine<T>.awaitFirstItem(): T {
         skipItems(1)
         return awaitItem()
@@ -398,6 +412,7 @@ class PreferencesRootPresenterTest {
         featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
         sessionStore: SessionStore = InMemorySessionStore(),
         appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
+        sessionPreferencesStore: InMemorySessionPreferencesStore = InMemorySessionPreferencesStore(),
         locationService: LocationService = FakeLocationService(isServiceAvailable = true),
         matrixClientProvider: MatrixClientProvider = FakeMatrixClientProvider(),
     ) = PreferencesRootPresenter(
@@ -411,6 +426,7 @@ class PreferencesRootPresenterTest {
         sessionStore = sessionStore,
         matrixClientProvider = matrixClientProvider,
         appPreferencesStore = appPreferencesStore,
+        sessionPreferencesStore = sessionPreferencesStore,
         userStatusPresenter = { aUserStatusState() },
         preferencesAccountPresenter = { aPreferencesAccountState() },
         sessionCoroutineScope = this,

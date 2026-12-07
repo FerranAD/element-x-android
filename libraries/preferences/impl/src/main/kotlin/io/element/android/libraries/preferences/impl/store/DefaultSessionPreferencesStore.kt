@@ -46,6 +46,7 @@ class DefaultSessionPreferencesStore(
     private val renderTypingNotificationsKey = booleanPreferencesKey("renderTypingNotifications")
     private val skipSessionVerification = booleanPreferencesKey("skipSessionVerification")
     private val compressImages = booleanPreferencesKey("compressMedia")
+    private val showFavouriteRoomsAtTop = booleanPreferencesKey("showFavouriteRoomsAtTop")
     private val lowPriorityRoomsExpanded = booleanPreferencesKey("lowPriorityRoomsExpanded")
     private val compressMediaPreset = stringPreferencesKey("compressMediaPreset")
 
@@ -94,6 +95,9 @@ class DefaultSessionPreferencesStore(
     override suspend fun setVideoCompressionPreset(preset: VideoCompressionPreset) = update(compressMediaPreset, preset.name)
     override fun getVideoCompressionPreset(): Flow<VideoCompressionPreset> = get(compressMediaPreset) { VideoCompressionPreset.STANDARD.name }
         .map { tryOrNull { VideoCompressionPreset.valueOf(it) } ?: VideoCompressionPreset.STANDARD }
+
+    override suspend fun setShowFavouriteRoomsAtTop(show: Boolean) = update(showFavouriteRoomsAtTop, show)
+    override fun showFavouriteRoomsAtTop(): Flow<Boolean> = get(showFavouriteRoomsAtTop) { true }
 
     override suspend fun setLowPriorityRoomsExpanded(expanded: Boolean) = update(lowPriorityRoomsExpanded, expanded)
     override fun areLowPriorityRoomsExpanded(): Flow<Boolean> = get(lowPriorityRoomsExpanded) { false }

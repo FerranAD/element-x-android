@@ -50,6 +50,15 @@ open class RoomListStatePreviewParam : PreviewParameterProvider<RoomListState> {
             aRoomListState(contentState = aRoomsContentState(securityBannerState = SecurityBannerState.SetUpRecovery)),
             aRoomListState(contentState = aRoomsContentState(batteryOptimizationState = aBatteryOptimizationState(shouldDisplayBanner = true))),
             aRoomListState(contentState = anEmptyContentState(securityBannerState = SecurityBannerState.RecoveryKeyConfirmation)),
+            aRoomListState(
+                contentState = aRoomsContentState(
+                    summaries = persistentListOf(
+                        aRoomListRoomSummary(id = "!normal:domain", name = "Design team"),
+                        aRoomListRoomSummary(id = "!favourite:domain", name = "Alice", isFavorite = true),
+                        aRoomListRoomSummary(id = "!low:domain", name = "Announcements", isMarkedUnread = true).copy(isLowPriority = true),
+                    ),
+                ),
+            ),
         )
 }
 

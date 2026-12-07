@@ -13,13 +13,17 @@ package io.element.android.features.home.impl.roomlist
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import com.google.common.truth.Truth.assertThat
 import io.element.android.features.home.impl.HomeEvent
 import io.element.android.features.home.impl.HomeView
 import io.element.android.features.home.impl.R
@@ -81,6 +85,48 @@ class RoomListViewTest : RobolectricTest() {
         onNodeWithText("1 unread conversation").assertIsDisplayed()
         clickOn(R.string.screen_roomlist_low_priority)
         events.assertSingle(RoomListEvent.SetLowPriorityRoomsExpanded(true))
+    }
+
+    @Test
+    fun `favourites appear above recent rooms in a stable order with a pin`() = runAndroidComposeUiTest {
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(
+                    summaries = persistentListOf(
+                        aRoomListRoomSummary(id = "!recent:domain", name = "Recent room"),
+                        aRoomListRoomSummary(id = "!z:domain", name = "Second favourite", isFavorite = true),
+                        aRoomListRoomSummary(id = "!a:domain", name = "First favourite", isFavorite = true),
+                    ),
+                ),
+            ),
+        )
+
+        val firstFavourite = onNodeWithText("First favourite").getUnclippedBoundsInRoot().top
+        val secondFavourite = onNodeWithText("Second favourite").getUnclippedBoundsInRoot().top
+        val recentRoom = onNodeWithText("Recent room").getUnclippedBoundsInRoot().top
+        assertThat(firstFavourite.value).isLessThan(secondFavourite.value)
+        assertThat(secondFavourite.value).isLessThan(recentRoom.value)
+        onNodeWithText("Pinned favourites").assertIsDisplayed()
+        onAllNodesWithContentDescription("Pinned favourite", useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun `disabling favourite grouping restores the source order`() = runAndroidComposeUiTest {
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(
+                    summaries = persistentListOf(
+                        aRoomListRoomSummary(id = "!recent:domain", name = "Recent room"),
+                        aRoomListRoomSummary(id = "!fav:domain", name = "Favourite room", isFavorite = true),
+                    ),
+                ).copy(showFavouriteRoomsAtTop = false),
+            ),
+        )
+
+        val recentRoom = onNodeWithText("Recent room").getUnclippedBoundsInRoot().top
+        val favouriteRoom = onNodeWithText("Favourite room").getUnclippedBoundsInRoot().top
+        assertThat(recentRoom.value).isLessThan(favouriteRoom.value)
+        onNodeWithText("Pinned favourites").assertDoesNotExist()
     }
 
     @Test

@@ -8,4 +8,6 @@
         <item quantity="one">%1$d unread conversation</item>
         <item quantity="other">%1$d unread conversations</item>
     </plurals>
+    <string name="screen_roomlist_pinned_favourites">Pinned favourites</string>
+    <string name="a11y_roomlist_pinned_favourite">Pinned favourite</string>
 </resources>

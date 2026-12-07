@@ -260,33 +260,52 @@ private fun RoomsViewList(
             !groupLowPriorityRooms || room.displayType != RoomSummaryDisplayType.ROOM || room.isFavorite || !room.isLowPriority
         }
     }
+    val (favouriteRooms, remainingRooms) = remember(normalRooms, state.showFavouriteRoomsAtTop) {
+        if (state.showFavouriteRoomsAtTop) {
+            val (favourites, remaining) = normalRooms.partition { (_, room) ->
+                room.displayType == RoomSummaryDisplayType.ROOM && room.isFavorite
+            }
+            // Room ID gives entries without available tag order a deterministic, activity-independent position.
+            favourites.sortedBy { it.value.roomId.value } to remaining
+        } else {
+            emptyList<IndexedValue<RoomListRoomSummary>>() to normalRooms
+        }
+    }
     val lowPriorityExpanded = state.lowPriorityRoomsExpanded
-    val currentRooms by rememberUpdatedState(normalRooms)
+    val currentRooms by rememberUpdatedState(remainingRooms)
+    val currentFavourites by rememberUpdatedState(favouriteRooms)
     val currentLowPriorityRooms by rememberUpdatedState(lowPriorityRooms)
     val currentExpanded by rememberUpdatedState(lowPriorityExpanded)
     val currentEventSink by rememberUpdatedState(eventSink)
     LaunchedEffect(lazyListState) {
         snapshotFlow {
             val rooms = currentRooms
+            val favourites = currentFavourites
+            val normalStartIndex = if (favourites.isEmpty()) 1 else favourites.size + 2
             val lowPriority = currentLowPriorityRooms
             val expanded = currentExpanded
-            val visibleRooms = lazyListState.layoutInfo.visibleItemsInfo.mapNotNull { item ->
-                // The first slot contains the banner. The low-priority heading follows the normal rooms.
-                val roomIndex = item.index - 1
-                if (roomIndex < rooms.size) {
-                    rooms.getOrNull(roomIndex)
-                } else if (expanded) {
-                    lowPriority.getOrNull(roomIndex - rooms.size - 1)
-                } else {
-                    null
+            val visibleFavourites = mutableListOf<IndexedValue<RoomListRoomSummary>>()
+            val visibleRooms = mutableListOf<IndexedValue<RoomListRoomSummary>>()
+            for (item in lazyListState.layoutInfo.visibleItemsInfo) {
+                val roomIndex = item.index - normalStartIndex
+                when {
+                    roomIndex < 0 -> favourites.getOrNull(item.index - 2)?.let(visibleFavourites::add)
+                    roomIndex < rooms.size -> visibleRooms.add(rooms[roomIndex])
+                    expanded -> lowPriority.getOrNull(roomIndex - rooms.size - 1)?.let(visibleRooms::add)
                 }
             }
-            val sourceRange = if (visibleRooms.isEmpty()) IntRange.EMPTY else {
-                visibleRooms.minOf { it.index }..visibleRooms.maxOf { it.index }
+            // Only use favourites for paging when there are no other room rows to scroll to.
+            val pagingRooms = if (rooms.isEmpty() && (!expanded || lowPriority.isEmpty())) visibleFavourites else visibleRooms
+            val sourceRange = if (pagingRooms.isEmpty()) IntRange.EMPTY else {
+                pagingRooms.minOf { it.index }..pagingRooms.maxOf { it.index }
             }
             RoomListEvent.UpdateVisibleRange(
                 range = sourceRange,
-                visibleRoomIds = if (lowPriority.isEmpty()) null else visibleRooms.map { it.value.roomId },
+                visibleRoomIds = if (lowPriority.isEmpty() && favourites.isEmpty()) {
+                    null
+                } else {
+                    (visibleFavourites + visibleRooms).map { it.value.roomId }
+                },
             )
         }.collect { currentEventSink(it) }
     }
@@ -332,7 +351,7 @@ private fun RoomsViewList(
             }
         }
         // Position-based list items retain the upstream scroll behaviour when rooms move.
-        val roomContent: @Composable (Int, IndexedValue<RoomListRoomSummary>, Int) -> Unit = { index, (_, room), lastIndex ->
+        val roomContent: @Composable (IndexedValue<RoomListRoomSummary>, Boolean, Boolean) -> Unit = { (_, room), pinned, divider ->
             RoomSummaryRow(
                 room = room,
                 hideInviteAvatars = hideInvitesAvatars,
@@ -340,13 +359,26 @@ private fun RoomsViewList(
                     state.seenRoomInvites.contains(room.roomId),
                 showUnreadCount = state.showUnreadCount,
                 showAllActivity = state.showAllActivity,
+                pinned = pinned,
                 onClick = onRoomClick,
                 eventSink = eventSink,
             )
-            if (index != lastIndex) HorizontalDivider()
+            if (divider) HorizontalDivider()
         }
-        itemsIndexed(normalRooms, contentType = { _, entry -> entry.value.contentType() }) { index, entry ->
-            roomContent(index, entry, normalRooms.lastIndex)
+        if (favouriteRooms.isNotEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.screen_roomlist_pinned_favourites),
+                    style = ElementTheme.typography.fontBodyLgMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            itemsIndexed(favouriteRooms, contentType = { _, entry -> entry.value.contentType() }) { index, entry ->
+                roomContent(entry, true, index != favouriteRooms.lastIndex)
+            }
+        }
+        itemsIndexed(remainingRooms, contentType = { _, entry -> entry.value.contentType() }) { index, entry ->
+            roomContent(entry, false, index != remainingRooms.lastIndex)
         }
         if (lowPriorityRooms.isNotEmpty()) {
             item {
@@ -359,7 +391,7 @@ private fun RoomsViewList(
             }
             if (lowPriorityExpanded) {
                 itemsIndexed(lowPriorityRooms, contentType = { _, entry -> entry.value.contentType() }) { index, entry ->
-                    roomContent(index, entry, lowPriorityRooms.lastIndex)
+                    roomContent(entry, false, index != lowPriorityRooms.lastIndex)
                 }
             }
         }

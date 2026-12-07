@@ -80,5 +80,6 @@ sealed interface RoomListContentState {
         val seenRoomInvites: ImmutableSet<RoomId>,
         val showAllActivity: Boolean,
         val lowPriorityRoomsExpanded: Boolean = false,
+        val showFavouriteRoomsAtTop: Boolean = true,
     ) : RoomListContentState
 }

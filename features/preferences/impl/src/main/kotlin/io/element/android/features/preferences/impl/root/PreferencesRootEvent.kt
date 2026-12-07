@@ -11,5 +11,6 @@ package io.element.android.features.preferences.impl.root
 sealed interface PreferencesRootEvent {
     data object OnVersionInfoClick : PreferencesRootEvent
     data object ToggleOtherAccountsExpanded : PreferencesRootEvent
+    data class SetShowFavouriteRoomsAtTop(val show: Boolean) : PreferencesRootEvent
     data class SetTheme(val theme: ThemeOption) : PreferencesRootEvent
 }
