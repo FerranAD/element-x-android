@@ -81,7 +81,7 @@ trusted_key_servers: []
             'type':'m.login.password','identifier':{'type':'m.id.user','user':user},
             'password':password,'device_id':'PINREADER',
         })['access_token']
-        rooms = [request('POST','/v3/createRoom',{'name':name},writer)['room_id'] for name in ('First pin','Second pin','Low priority')]
+        rooms = [request('POST','/v3/createRoom',{'name':name},writer)['room_id'] for name in ('First pin','Second pin','Quiet conversation')]
         initial = request('GET','/v3/sync?timeout=0',token=reader)
         rules_before = request('GET','/v3/pushrules/',token=reader)
         expected = [{'m.favourite': {'order':0.1}}, {'m.favourite': {'order':0.2}}, {'m.lowpriority': {}}]
@@ -100,11 +100,20 @@ trusted_key_servers: []
         print('Two-device Synapse smoke passed. Both favourite orders and low priority synced, push rules stayed the same, and low priority was removed.')
         if options.android:
             request('PUT', f'{tag_paths[2]}/m.lowpriority', {}, writer)
+            request('POST', '/v3/createRoom', {'name': 'Normal conversation'}, writer)
+            sender = request('POST', '/v3/register', {
+                'username': 'room-tags-sender',
+                'password': secrets.token_hex(16),
+                'auth': {'type': 'm.login.dummy'},
+            })
+            quiet_room_path = f'/v3/rooms/{quote_segment(rooms[2])}'
+            request('POST', f'{quiet_room_path}/invite', {'user_id': sender['user_id']}, writer)
+            request('POST', f'{quiet_room_path}/join', {}, sender['access_token'])
             adb = ['adb', '-s', options.android]
             subprocess.run([*adb, 'reverse', '--no-rebind', 'tcp:18008', 'tcp:18008'], check=True)
             try:
                 print('Sign in at http://127.0.0.1:18008 as room-tags-smoke.')
-                print('Commands: password (focus the password field first), swap, exit.')
+                print('Commands: password (focus the password field first), swap, message, exit.')
                 orders = [0.1, 0.2]
                 commands = map(str.strip, sys.stdin)
                 for command in iter(lambda: next(commands, 'exit'), 'exit'):
@@ -121,6 +130,15 @@ trusted_key_servers: []
                         for path, order in zip(tag_paths, orders):
                             request('PUT', f'{path}/m.favourite', {'order': order}, writer)
                         print('Swapped the two favourite order values on the homeserver.')
+                    elif command == 'message':
+                        transaction_id = secrets.token_hex(8)
+                        request(
+                            'PUT', f'{quiet_room_path}/send/m.room.message/{transaction_id}',
+                            {'msgtype': 'm.text', 'body': 'Low-priority smoke test message'},
+                            sender['access_token'],
+                        )
+                        assert request('GET', '/v3/pushrules/', token=reader) == rules_before
+                        print('Sent a message to Quiet conversation from another account. Push rules are unchanged.')
             finally:
                 subprocess.run([*adb, 'reverse', '--remove', 'tcp:18008'], check=False)
     finally:
