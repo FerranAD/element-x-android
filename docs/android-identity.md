@@ -17,3 +17,9 @@ Firebase push is disabled because it requires a Firebase project and gateway con
 App startup and file sharing authorities derive from the application ID. Android Direct Share still points to the same activity class, and backed-up application data remains disabled in the manifest. Default crash report uploads to Element are disabled. Log sharing remains available through Android's share flow.
 
 See the [baseline build guide](android-baseline.md) for SDK setup. The F-Droid build is the intended independent distribution variant. Production signing and update verification are tracked separately.
+
+## Verification
+
+`processFdroidDebugMainManifest` and `processGplayReleaseMainManifest` produced manifests with the expected package for each variant, distinct file and startup provider authorities, the fork launcher icon, and backup disabled. Both kept the Matrix, OAuth and sharing intent filters and excluded Firebase components. The Element HTTPS alias was disabled in both variants.
+
+`testFdroidDebugUnitTest` passed the intent provider and OAuth redirect provider tests. Runtime link routing, side-by-side installation, and hosted release manifest validation are pending.
