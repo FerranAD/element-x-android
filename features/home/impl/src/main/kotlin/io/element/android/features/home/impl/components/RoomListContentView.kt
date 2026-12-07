@@ -286,7 +286,8 @@ private fun RoomsViewList(
             val expanded = currentExpanded
             val visibleFavourites = mutableListOf<IndexedValue<RoomListRoomSummary>>()
             val visibleRooms = mutableListOf<IndexedValue<RoomListRoomSummary>>()
-            for (item in lazyListState.layoutInfo.visibleItemsInfo) {
+            val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
+            for (item in visibleItems) {
                 val roomIndex = item.index - normalStartIndex
                 when {
                     roomIndex < 0 -> favourites.getOrNull(item.index - 2)?.let(visibleFavourites::add)
@@ -296,8 +297,16 @@ private fun RoomsViewList(
             }
             // Only use favourites for paging when there are no other room rows to scroll to.
             val pagingRooms = if (rooms.isEmpty() && (!expanded || lowPriority.isEmpty())) visibleFavourites else visibleRooms
-            val sourceRange = if (pagingRooms.isEmpty()) IntRange.EMPTY else {
-                pagingRooms.minOf { it.index }..pagingRooms.maxOf { it.index }
+            // A visible collapsed header stands in for its hidden rows when deciding whether to page.
+            val collapsedTailIndex = lowPriority.lastOrNull()?.index?.takeIf {
+                !expanded && visibleItems.any { item -> item.index == normalStartIndex + rooms.size }
+            }
+            val firstVisibleIndex = pagingRooms.minOfOrNull { it.index }
+            val lastVisibleIndex = pagingRooms.maxOfOrNull { it.index }
+            val sourceRange = if (collapsedTailIndex == null) {
+                if (firstVisibleIndex == null || lastVisibleIndex == null) IntRange.EMPTY else firstVisibleIndex..lastVisibleIndex
+            } else {
+                (firstVisibleIndex ?: collapsedTailIndex)..maxOf(lastVisibleIndex ?: collapsedTailIndex, collapsedTailIndex)
             }
             RoomListEvent.UpdateVisibleRange(
                 range = sourceRange,

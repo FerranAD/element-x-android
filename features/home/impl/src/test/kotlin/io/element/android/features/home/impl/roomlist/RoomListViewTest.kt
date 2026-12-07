@@ -88,6 +88,25 @@ class RoomListViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `a collapsed page of low priority rooms can paginate without subscribing to hidden rooms`() = runAndroidComposeUiTest {
+        val events = EventsRecorder<RoomListEvent>()
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(
+                    summaries = persistentListOf(
+                        aRoomListRoomSummary(id = "!low1:domain", name = "Hidden first room").copy(isLowPriority = true),
+                        aRoomListRoomSummary(id = "!low2:domain", name = "Hidden last room").copy(isLowPriority = true),
+                    ),
+                ),
+                eventSink = events,
+            ),
+        )
+
+        onNodeWithText("Hidden last room").assertDoesNotExist()
+        events.assertSingle(RoomListEvent.UpdateVisibleRange(1..1, visibleRoomIds = emptyList()))
+    }
+
+    @Test
     fun `disabling low priority grouping returns unread rooms to the main list`() = runAndroidComposeUiTest {
         setRoomListView(
             state = aRoomListState(
