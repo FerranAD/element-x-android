@@ -159,6 +159,7 @@ class RoomListPresenter(
                     leaveRoomState.eventSink(LeaveRoomEvent.LeaveRoom(event.roomId, needsConfirmation = event.needsConfirmation))
                 }
                 is RoomListEvent.SetRoomIsFavorite -> coroutineScope.setRoomIsFavorite(event.roomId, event.isFavorite)
+                is RoomListEvent.SetRoomIsLowPriority -> coroutineScope.setRoomIsLowPriority(event.roomId, event.isLowPriority)
                 is RoomListEvent.MarkAsRead -> coroutineScope.markAsRead(event.roomId)
                 is RoomListEvent.MarkAsUnread -> coroutineScope.markAsUnread(event.roomId)
                 is RoomListEvent.AcceptInvite -> {
@@ -301,22 +302,24 @@ class RoomListPresenter(
             roomName = event.roomSummary.name,
             isDm = event.roomSummary.isDm,
             isFavorite = event.roomSummary.isFavorite,
+            isLowPriority = event.roomSummary.isLowPriority,
             hasNewContent = event.roomSummary.hasNewContent,
         )
         contextMenuState.value = initialState
 
         client.getRoom(event.roomSummary.roomId)?.use { room ->
 
-            val isShowingContextMenuFlow = snapshotFlow { contextMenuState.value is RoomListState.ContextMenu.Shown }
-                .distinctUntilChanged()
+            val isShowingContextMenuFlow = snapshotFlow {
+                (contextMenuState.value as? RoomListState.ContextMenu.Shown)?.roomId == initialState.roomId
+            }.distinctUntilChanged()
 
-            val isFavoriteFlow = room.roomInfoFlow
-                .map { it.isFavorite }
+            room.roomInfoFlow
+                .map { initialState.copy(isFavorite = it.isFavorite, isLowPriority = it.isLowPriority) }
                 .distinctUntilChanged()
-
-            isFavoriteFlow
-                .onEach { isFavorite ->
-                    contextMenuState.value = initialState.copy(isFavorite = isFavorite)
+                .onEach { updatedState ->
+                    if ((contextMenuState.value as? RoomListState.ContextMenu.Shown)?.roomId == initialState.roomId) {
+                        contextMenuState.value = updatedState
+                    }
                 }
                 .flatMapLatest { isShowingContextMenuFlow }
                 .takeWhile { isShowingContextMenu -> isShowingContextMenu }
@@ -326,10 +329,18 @@ class RoomListPresenter(
 
     private fun CoroutineScope.setRoomIsFavorite(roomId: RoomId, isFavorite: Boolean) = launch {
         client.getRoom(roomId)?.use { room ->
+            if (isFavorite && room.roomInfoFlow.value.isLowPriority) return@use
             room.setIsFavorite(isFavorite)
                 .onSuccess {
                     analyticsService.captureInteraction(name = Interaction.Name.MobileRoomListRoomContextMenuFavouriteToggle)
                 }
+        }
+    }
+
+    private fun CoroutineScope.setRoomIsLowPriority(roomId: RoomId, isLowPriority: Boolean) = launch {
+        client.getRoom(roomId)?.use { room ->
+            if (isLowPriority && room.roomInfoFlow.value.isFavorite) return@use
+            room.setIsLowPriority(isLowPriority)
         }
     }
 

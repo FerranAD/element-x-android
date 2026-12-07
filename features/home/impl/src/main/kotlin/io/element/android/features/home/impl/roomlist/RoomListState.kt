@@ -46,6 +46,7 @@ data class RoomListState(
             val isDm: Boolean,
             val isFavorite: Boolean,
             val hasNewContent: Boolean,
+            val isLowPriority: Boolean = false,
         ) : ContextMenu
     }
 

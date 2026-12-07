@@ -157,6 +157,13 @@ class FakeBaseRoom(
         return setIsFavoriteResult(isFavorite)
     }
 
+    val setIsLowPriorityCalls = mutableListOf<Boolean>()
+
+    override suspend fun setIsLowPriority(isLowPriority: Boolean): Result<Unit> {
+        setIsLowPriorityCalls += isLowPriority
+        return Result.success(Unit)
+    }
+
     override suspend fun markAsRead(receiptType: ReceiptType): Result<Unit> {
         return markAsReadResult(receiptType)
     }

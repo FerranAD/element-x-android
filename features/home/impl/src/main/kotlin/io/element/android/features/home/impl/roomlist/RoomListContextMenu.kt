@@ -68,6 +68,9 @@ fun RoomListContextMenu(
             onFavoriteChange = { isFavorite ->
                 eventSink(RoomListEvent.SetRoomIsFavorite(contextMenu.roomId, isFavorite))
             },
+            onLowPriorityChange = { isLowPriority ->
+                eventSink(RoomListEvent.SetRoomIsLowPriority(contextMenu.roomId, isLowPriority))
+            },
             onReportRoomClick = {
                 eventSink(RoomListEvent.HideContextMenu)
                 onReportRoomClick(contextMenu.roomId)
@@ -83,6 +86,7 @@ private fun RoomListModalBottomSheetContent(
     onRoomSettingsClick: () -> Unit,
     onLeaveRoomClick: () -> Unit,
     onFavoriteChange: (isFavorite: Boolean) -> Unit,
+    onLowPriorityChange: (isLowPriority: Boolean) -> Unit,
     onRoomMarkReadClick: () -> Unit,
     onRoomMarkUnreadClick: () -> Unit,
     onReportRoomClick: () -> Unit,
@@ -128,30 +132,50 @@ private fun RoomListModalBottomSheetContent(
                 ),
             )
         }
-        val (textResId, icon) = if (contextMenu.isFavorite) {
-            CommonStrings.common_favourited to CompoundIcons.FavouriteSolid()
-        } else {
-            CommonStrings.common_favourite to CompoundIcons.Favourite()
+        if (!contextMenu.isLowPriority || contextMenu.isFavorite) {
+            val (textResId, icon) = if (contextMenu.isFavorite) {
+                CommonStrings.common_favourited to CompoundIcons.FavouriteSolid()
+            } else {
+                CommonStrings.common_favourite to CompoundIcons.Favourite()
+            }
+            ListItem(
+                content = {
+                    Text(
+                        text = stringResource(id = textResId),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                },
+                leadingContent = ListItemContent.Icon(
+                    iconSource = IconSource.Vector(
+                        icon,
+                    )
+                ),
+                trailingContent = ListItemContent.Switch(
+                    checked = contextMenu.isFavorite,
+                ),
+                onClick = {
+                    onFavoriteChange(!contextMenu.isFavorite)
+                },
+            )
         }
-        ListItem(
-            content = {
-                Text(
-                    text = stringResource(id = textResId),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            },
-            leadingContent = ListItemContent.Icon(
-                iconSource = IconSource.Vector(
-                    icon,
-                )
-            ),
-            trailingContent = ListItemContent.Switch(
-                checked = contextMenu.isFavorite,
-            ),
-            onClick = {
-                onFavoriteChange(!contextMenu.isFavorite)
-            },
-        )
+        if (!contextMenu.isFavorite) {
+            ListItem(
+                content = {
+                    Text(
+                        text = stringResource(
+                            if (contextMenu.isLowPriority) R.string.action_restore_normal_priority else R.string.action_set_low_priority,
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                },
+                leadingContent = ListItemContent.Icon(
+                    iconSource = IconSource.Vector(
+                        if (contextMenu.isLowPriority) CompoundIcons.ArrowUp() else CompoundIcons.ArrowDown(),
+                    ),
+                ),
+                onClick = { onLowPriorityChange(!contextMenu.isLowPriority) },
+            )
+        }
         ListItem(
             content = {
                 Text(

@@ -373,6 +373,23 @@ class RoomListPresenterTest {
     }
 
     @Test
+    fun `low priority can be set and removed without overriding a favourite`() = runTest {
+        val room = FakeBaseRoom()
+        val client = FakeMatrixClient().apply {
+            givenGetRoomResult(A_ROOM_ID, room)
+        }
+        createRoomListPresenter(client = client).test {
+            val eventSink = awaitItem().eventSink
+            eventSink(RoomListEvent.SetRoomIsLowPriority(A_ROOM_ID, true))
+            room.givenRoomInfo(aRoomInfo(isFavorite = true, isLowPriority = true))
+            eventSink(RoomListEvent.SetRoomIsLowPriority(A_ROOM_ID, true))
+            eventSink(RoomListEvent.SetRoomIsLowPriority(A_ROOM_ID, false))
+            assertThat(room.setIsLowPriorityCalls).containsExactly(true, false).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - when set is favorite event is emitted, then the action is called`() = runTest {
         val setIsFavoriteResult = lambdaRecorder { _: Boolean -> Result.success(Unit) }
         val room = FakeBaseRoom(
