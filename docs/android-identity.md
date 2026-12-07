@@ -24,7 +24,9 @@ See the [baseline build guide](android-baseline.md) for SDK setup. The F-Droid b
 
 `testFdroidDebugUnitTest` passed the intent provider and OAuth redirect provider tests. `assembleFdroidDebug` produced `app/build/outputs/apk/fdroid/debug/app-fdroid-universal-debug.apk`. `apksigner verify` passed for the development APK, and AAPT2 reported version `26.12.0` and all four supported ABIs. The local SDK lacks an NDK for stripping native debug symbols.
 
-On an API 36 emulator, the fork installed alongside the signed official Element X `v26.11.1` package. Android resolved the fork and official OAuth callback schemes to their respective packages, resolved a text share intent to the fork, and launched the fork from its resolved launcher component. These checks cover Android intent dispatch. Homeserver sign-in and notification delivery remain to be verified.
+On an API 36 emulator, the fork installed alongside the signed official Element X `v26.11.1` package. Android resolved the fork and official OAuth callback schemes to their respective packages, resolved a text share intent to the fork, and launched the fork from its resolved launcher component.
+
+The F-Droid debug build signed in with a disposable password account on a local Synapse homeserver. The Chats screen displayed the three rooms seeded on that homeserver. The app reported that no UnifiedPush distributor was available on the emulator. Live OIDC sign-in and notification delivery remain to be verified.
 
 Eleven targeted service tests passed. They covered OAuth configuration, UnifiedPush registration and gateway URL resolution, and crash-report URL selection. These tests use local fixtures and do not require a homeserver, push distributor, or reporting endpoint.
 
