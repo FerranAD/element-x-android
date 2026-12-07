@@ -2,11 +2,13 @@
 
 The Android dependency `org.matrix.rustcomponents:sdk-android:26.12.02` was produced by Kotlin SDK release `sdk-v26.12.02` at commit `7efd66f9a3ecbf5b1ac63c41a898fa1db2bd216e`. That release pins Rust SDK commit `058d6ce64b4cfa815fc7e4074392243108f5e5a3`. [Kotlin SDK release commit](https://github.com/matrix-org/matrix-rust-components-kotlin/commit/7efd66f9a3ecbf5b1ac63c41a898fa1db2bd216e)
 
-Apply `favourite-order.patch` from the root of a clean Rust SDK checkout at that revision using `git apply /path/to/favourite-order.patch`. It exposes the standard Matrix favourite order through the existing room info binding and reads it from cached room account data. It requires a rebuild of both the native library and the generated Kotlin binding. The app still uses the upstream artifact until that rebuild and the Kotlin room-list integration are ready.
+Apply `favourite-order.patch` and `cargo-lock.patch` from the root of a clean Rust SDK checkout at that revision using `git apply /path/to/favourite-order.patch /path/to/cargo-lock.patch`. The first patch exposes the standard Matrix favourite order through the existing room info binding. The second records the dependency versions Cargo resolved for the verified x86_64 native build. Rebuild both the native libraries and the generated Kotlin binding.
+
+The [patched SDK workflow](../../.github/workflows/patched-matrix-sdk.yml) builds each native target on a separate runner and packages the verified four-ABI AAR as the `patched-matrix-sdk-android` Actions artifact. It runs on pull requests that touch these patches and on manual dispatch. The workflow uses read-only repository access. Use an artifact from the exact reviewed source revision when building a release.
 
 ## Build the Android binding locally
 
-Use the Kotlin SDK checkout at the release commit listed above. Its build uses JDK 17, Android platform 34, and Android NDK `29.0.14206865`. Use the Rust version required by the pinned SDK, install `cargo-ndk`, and set `ANDROID_NDK_HOME` to the NDK directory. From the Kotlin SDK checkout, run the upstream build scripts against the patched Rust checkout.
+Use the Kotlin SDK checkout at the release commit listed above. Its build uses JDK 17, Android platform 34, and Android NDK `29.0.14206865`. Install Rust 1.96.1, `cargo-ndk` 4.1.2 and `protoc`, and set `ANDROID_NDK_HOME` to the NDK directory. From the Kotlin SDK checkout, run the upstream build scripts against the patched Rust checkout.
 
 ```sh
 rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
@@ -22,7 +24,7 @@ The AAR is written to `sdk/sdk-android/build/outputs/aar/sdk-android-release.aar
 
 For an emulator smoke test, build just the emulator's ABI and copy the resulting AAR to `libraries/rustsdk/matrix-rust-sdk.aar` in the Element X checkout. This activates the existing local SDK override for debug builds. Add `-PusePatchedFavouriteOrder=true` to the Android Gradle command to compile the room-info mapper against the patched binding. Keep this file local. A single-ABI AAR is only suitable for a matching device or emulator. [Element X development setup](../../docs/_developer_onboarding.md#rust-sdk)
 
-On NixOS, provision the Android tools with `androidenv.composeAndroidPackages` using platform `34`, Build Tools `34.0.0`, and NDK `29.0.14206865`. Set `ANDROID_HOME` to the composition's `libexec/android-sdk` directory and `ANDROID_NDK_HOME` to its `ndk/29.0.14206865` directory. This uses tools adapted for the NixOS dynamic loader.
+On NixOS, provision the Android tools with `androidenv.composeAndroidPackages` using platform `34`, Build Tools `35.0.0`, and NDK `29.0.14206865`. Set `ANDROID_HOME` to the composition's `libexec/android-sdk` directory and `ANDROID_NDK_HOME` to its `ndk/29.0.14206865` directory. This uses tools adapted for the NixOS dynamic loader.
 
 For a release build, use the four-ABI AAR and pass `-PusePatchedFavouriteOrderForRelease=true`. Gradle checks the archive before compiling the release variant. This option also enables the patched binding for debug tests.
 
