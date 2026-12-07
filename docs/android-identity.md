@@ -31,3 +31,5 @@ The F-Droid debug build signed in with a disposable password account on a local 
 Eleven targeted service tests passed. They covered OAuth configuration, UnifiedPush registration and gateway URL resolution, and crash-report URL selection. These tests use local fixtures and do not require a homeserver, push distributor, or reporting endpoint.
 
 The hosted Google Play release APK and bundle built successfully. The packaged manifest snapshot reflects the new package, launcher label and icon, and removal of the Firebase receiver permission. [Hosted build](https://github.com/FerranAD/element-x-android/actions/runs/47898527485/job/146907510803)
+
+The identity pull request also passed the hosted debug, nightly, and release build jobs, along with unit and screenshot tests. [APK builds](https://github.com/FerranAD/element-x-android/actions/runs/47908114121) · [Test run](https://github.com/FerranAD/element-x-android/actions/runs/47908113855)
