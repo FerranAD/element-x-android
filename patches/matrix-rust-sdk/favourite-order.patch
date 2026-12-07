@@ -1,0 +1,91 @@
+diff --git a/bindings/matrix-sdk-ffi/src/room/room_info.rs b/bindings/matrix-sdk-ffi/src/room/room_info.rs
+index dfe1bbf..1f502c0 100644
+--- a/bindings/matrix-sdk-ffi/src/room/room_info.rs
++++ b/bindings/matrix-sdk-ffi/src/room/room_info.rs
+@@ -15,6 +15,7 @@
+ use std::sync::Arc;
+
+ use matrix_sdk::{CallIntentConsensus, EncryptionState, RoomState};
++use ruma::events::tag::TagName;
+ use tracing::warn;
+
+ use crate::{
+@@ -74,6 +75,9 @@ pub struct RoomInfo {
+     /// If present, it means the room has been archived/upgraded.
+     successor_room: Option<SuccessorRoom>,
+     is_favourite: bool,
++    /// The optional Matrix order of the favourite tag, read from local account data.
++    #[uniffi(default = None)]
++    favourite_order: Option<f64>,
+     is_low_priority: bool,
+     canonical_alias: Option<String>,
+     alternative_aliases: Vec<String>,
+@@ -147,6 +151,19 @@ impl RoomInfo {
+             .ok()
+             .map(|p| RoomPowerLevels::new(p, room.own_user_id().to_owned()));
+
++        let is_favourite = room.is_favourite();
++        let favourite_order = if is_favourite {
++            room.tags()
++                .await
++                .inspect_err(|error| warn!("Failed to read cached room tags: {error}"))
++                .ok()
++                .flatten()
++                .and_then(|tags| tags.get(&TagName::Favorite).and_then(|tag| tag.order))
++                .filter(|order| (0.0..=1.0).contains(order))
++        } else {
++            None
++        };
++
+         Ok(Self {
+             id: room.room_id().to_string(),
+             encryption_state: room.encryption_state(),
+@@ -162,7 +179,8 @@ impl RoomInfo {
+             is_public: room.is_public(),
+             is_space: room.is_space(),
+             successor_room: room.successor_room().map(Into::into),
+-            is_favourite: room.is_favourite(),
++            is_favourite,
++            favourite_order,
+             is_low_priority: room.is_low_priority(),
+             canonical_alias: room.canonical_alias().map(Into::into),
+             alternative_aliases: room.alt_aliases().into_iter().map(Into::into).collect(),
+diff --git a/crates/matrix-sdk-base/src/room/tags.rs b/crates/matrix-sdk-base/src/room/tags.rs
+index ab6e9b4..70cba25 100644
+--- a/crates/matrix-sdk-base/src/room/tags.rs
++++ b/crates/matrix-sdk-base/src/room/tags.rs
+@@ -157,6 +157,34 @@ mod tests {
+         // The room is now marked as favourite.
+         assert!(room.is_favourite());
+
++        // A change to order alone must update the cached tag and notify RoomInfo subscribers.
++        let tag_raw = Raw::new(&json!({
++            "content": {
++                "tags": {
++                    "m.favourite": { "order": 0.75 },
++                },
++            },
++            "type": "m.tag",
++        }))
++        .unwrap()
++        .cast_unchecked();
++
++        processors::account_data::for_room(&mut context, room_id, &[tag_raw], &client.state_store);
++        processors::changes::save_and_apply(
++            context.clone(),
++            &client.state_store,
++            &client.state_store_lock().lock().await,
++            &client.ignore_user_list_changes,
++            None,
++        )
++        .await
++        .unwrap();
++
++        assert_ready!(room_info_subscriber);
++        assert_pending!(room_info_subscriber);
++        let tags = room.tags().await.unwrap().unwrap();
++        assert_eq!(tags.get(&TagName::Favorite).unwrap().order, Some(0.75));
++
+         // Now, let's remove the tag.
+         let tag_raw = Raw::new(&json!({
+             "content": {
