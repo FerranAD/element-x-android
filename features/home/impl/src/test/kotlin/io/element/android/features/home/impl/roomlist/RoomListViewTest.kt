@@ -47,6 +47,7 @@ import io.element.android.tests.testutils.ensureCalledOnceWithParam
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -108,6 +109,22 @@ class RoomListViewTest : RobolectricTest() {
 
         onNodeWithText("Hidden last room").assertDoesNotExist()
         events.assertSingle(RoomListEvent.UpdateVisibleRange(1..1, visibleRoomIds = emptyList()))
+    }
+
+    @Test
+    fun `shortcut jumps past normal rooms to the collapsed low priority section`() = runAndroidComposeUiTest {
+        val normalRooms = List(25) { aRoomListRoomSummary(id = "!room$it:domain", name = "Room $it") }
+        val lowPriorityRoom = aRoomListRoomSummary(id = "!low:domain", name = "Low priority room").copy(isLowPriority = true)
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(summaries = (normalRooms + lowPriorityRoom).toImmutableList()),
+            ),
+        )
+
+        onNodeWithText("Low priority").assertDoesNotExist()
+        clickOn(R.string.screen_roomlist_jump_to_low_priority)
+        onNodeWithText("Low priority").assertIsDisplayed()
+        onNodeWithText("Low priority room").assertDoesNotExist()
     }
 
     @Test

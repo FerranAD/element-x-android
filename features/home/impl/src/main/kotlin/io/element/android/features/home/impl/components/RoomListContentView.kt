@@ -71,6 +71,7 @@ import io.element.android.libraries.designsystem.theme.components.HorizontalDivi
 import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsEvent
 import io.element.android.libraries.push.api.battery.BatteryOptimizationEvent
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -275,6 +276,8 @@ private fun RoomsViewList(
         }
     }
     val lowPriorityExpanded = state.lowPriorityRoomsExpanded
+    val normalStartIndex = if (favouriteRooms.isEmpty()) 1 else favouriteRooms.size + 2
+    val currentNormalStartIndex by rememberUpdatedState(normalStartIndex)
     val currentRooms by rememberUpdatedState(remainingRooms)
     val currentFavourites by rememberUpdatedState(favouriteRooms)
     val currentLowPriorityRooms by rememberUpdatedState(lowPriorityRooms)
@@ -284,7 +287,7 @@ private fun RoomsViewList(
         snapshotFlow {
             val rooms = currentRooms
             val favourites = currentFavourites
-            val normalStartIndex = if (favourites.isEmpty()) 1 else favourites.size + 2
+            val normalStartIndex = currentNormalStartIndex
             val lowPriority = currentLowPriorityRooms
             val expanded = currentExpanded
             val visibleFavourites = mutableListOf<IndexedValue<RoomListRoomSummary>>()
@@ -330,36 +333,46 @@ private fun RoomsViewList(
         // so that the rooms keep the same index when a banner is added or removed. Since the rooms do not
         // have a key, this is required to keep the scroll position.
         item {
-            RoomListBannerContainer(
-                banner = banner,
-                modifier = Modifier.heightIn(min = bannerSlotMinHeight),
-            ) { displayedBanner ->
-                RoomListBannerView(
-                    banner = displayedBanner,
-                    onActionClick = {
-                        when (displayedBanner) {
-                            RoomListBanner.SetUpRecovery -> onSetUpRecoveryClick()
-                            RoomListBanner.RecoveryKeyConfirmation -> onConfirmRecoveryKeyClick()
-                            RoomListBanner.FullScreenIntentPermission ->
-                                state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.OpenSettings)
-                            RoomListBanner.BatteryOptimization ->
-                                state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.RequestDisableOptimizations)
-                            RoomListBanner.NewNotificationSound,
-                            RoomListBanner.SwipeAvatar -> Unit
-                        }
-                    },
-                    onDismissClick = {
-                        when (displayedBanner) {
-                            RoomListBanner.SetUpRecovery,
-                            RoomListBanner.RecoveryKeyConfirmation -> eventSink(RoomListEvent.DismissBanner)
-                            RoomListBanner.FullScreenIntentPermission ->
-                                state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.Dismiss)
-                            RoomListBanner.BatteryOptimization -> state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.Dismiss)
-                            RoomListBanner.NewNotificationSound -> eventSink(RoomListEvent.DismissNewNotificationSoundBanner)
-                            RoomListBanner.SwipeAvatar -> eventSink(RoomListEvent.DismissSwipeAvatarBanner)
-                        }
-                    },
-                )
+            Column {
+                RoomListBannerContainer(
+                    banner = banner,
+                    modifier = Modifier.heightIn(min = bannerSlotMinHeight),
+                ) { displayedBanner ->
+                    RoomListBannerView(
+                        banner = displayedBanner,
+                        onActionClick = {
+                            when (displayedBanner) {
+                                RoomListBanner.SetUpRecovery -> onSetUpRecoveryClick()
+                                RoomListBanner.RecoveryKeyConfirmation -> onConfirmRecoveryKeyClick()
+                                RoomListBanner.FullScreenIntentPermission ->
+                                    state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.OpenSettings)
+                                RoomListBanner.BatteryOptimization ->
+                                    state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.RequestDisableOptimizations)
+                                RoomListBanner.NewNotificationSound,
+                                RoomListBanner.SwipeAvatar -> Unit
+                            }
+                        },
+                        onDismissClick = {
+                            when (displayedBanner) {
+                                RoomListBanner.SetUpRecovery,
+                                RoomListBanner.RecoveryKeyConfirmation -> eventSink(RoomListEvent.DismissBanner)
+                                RoomListBanner.FullScreenIntentPermission ->
+                                    state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.Dismiss)
+                                RoomListBanner.BatteryOptimization -> state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.Dismiss)
+                                RoomListBanner.NewNotificationSound -> eventSink(RoomListEvent.DismissNewNotificationSoundBanner)
+                                RoomListBanner.SwipeAvatar -> eventSink(RoomListEvent.DismissSwipeAvatarBanner)
+                            }
+                        },
+                    )
+                }
+                if (lowPriorityRooms.isNotEmpty() && (remainingRooms.isNotEmpty() || favouriteRooms.isNotEmpty())) {
+                    val lowPriorityHeaderIndex = normalStartIndex + remainingRooms.size
+                    TextButton(
+                        text = stringResource(R.string.screen_roomlist_jump_to_low_priority),
+                        onClick = { lazyListState.requestScrollToItem(lowPriorityHeaderIndex) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
         // Position-based list items retain the upstream scroll behaviour when rooms move.

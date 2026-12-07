@@ -4,6 +4,7 @@
     <string name="action_set_low_priority">Set low priority</string>
     <string name="action_restore_normal_priority">Restore normal priority</string>
     <string name="screen_roomlist_low_priority">Low priority</string>
+    <string name="screen_roomlist_jump_to_low_priority">Jump to low-priority conversations</string>
     <plurals name="screen_roomlist_low_priority_unread_rooms">
         <item quantity="one">%1$d unread conversation</item>
         <item quantity="other">%1$d unread conversations</item>

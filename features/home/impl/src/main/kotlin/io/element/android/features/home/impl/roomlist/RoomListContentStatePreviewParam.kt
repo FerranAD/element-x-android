@@ -40,6 +40,12 @@ open class RoomListContentStatePreviewParam : PreviewParameterProvider<RoomListC
             aRoomsContentState(
                 summaries = persistentListOf(aRoomListRoomSummary().copy(isLowPriority = true, isMarkedUnread = true)),
             ).copy(lowPriorityRoomsExpanded = true),
+            aRoomsContentState(
+                summaries = persistentListOf(
+                    aRoomListRoomSummary(id = "!normal:domain", name = "Design team"),
+                    aRoomListRoomSummary(id = "!low:domain", name = "Announcements").copy(isLowPriority = true),
+                ),
+            ),
         )
 }
 
