@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
 
+import argparse
 import json
 from pathlib import Path
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.error import URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
+
+parser = argparse.ArgumentParser(description='Verify Matrix room tags against disposable local Synapse.')
+parser.add_argument('--android', metavar='ADB_SERIAL', help='Keep the fixture running for Android UI verification.')
+options = parser.parse_args()
 
 base = 'http://127.0.0.1:18008/_matrix/client'
 synapse = shutil.which('synapse_homeserver')
@@ -64,7 +70,7 @@ trusted_key_servers: []
                 if process.poll() is not None or attempt == 59:
                     raise
                 time.sleep(0.25)
-        password = secrets.token_urlsafe(24)
+        password = secrets.token_hex(16)
         registered = request('POST','/v3/register', {
             'username':'room-tags-smoke', 'password':password,
             'device_id':'PINWRITER', 'auth':{'type':'m.login.dummy'},
@@ -79,18 +85,44 @@ trusted_key_servers: []
         initial = request('GET','/v3/sync?timeout=0',token=reader)
         rules_before = request('GET','/v3/pushrules/',token=reader)
         expected = [{'m.favourite': {'order':0.1}}, {'m.favourite': {'order':0.2}}, {'m.lowpriority': {}}]
-        for room, tags in zip(rooms, expected):
+        tag_paths = [f'/v3/user/{quote_segment(user)}/rooms/{quote_segment(room)}/tags' for room in rooms]
+        for path, tags in zip(tag_paths, expected):
             for tag, contents in tags.items():
-                request('PUT', f'/v3/user/{quote_segment(user)}/rooms/{quote_segment(room)}/tags/{tag}', contents, writer)
+                request('PUT', f'{path}/{tag}', contents, writer)
         sync = request('GET','/v3/sync?'+urlencode({'since':initial['next_batch'],'timeout':0}), token=reader)
         for room, tags in zip(rooms, expected):
             events = sync['rooms']['join'][room]['account_data']['events']
             received, = [event['content']['tags'] for event in events if event['type']=='m.tag']
             assert received == tags
         assert request('GET','/v3/pushrules/',token=reader) == rules_before
-        request('DELETE', f'/v3/user/{quote_segment(user)}/rooms/{quote_segment(rooms[2])}/tags/m.lowpriority',token=writer)
-        assert request('GET',f'/v3/user/{quote_segment(user)}/rooms/{quote_segment(rooms[2])}/tags',token=reader)['tags'] == {}
+        request('DELETE', f'{tag_paths[2]}/m.lowpriority', token=writer)
+        assert request('GET', tag_paths[2], token=reader)['tags'] == {}
         print('Two-device Synapse smoke passed. Both favourite orders and low priority synced, push rules stayed the same, and low priority was removed.')
+        if options.android:
+            request('PUT', f'{tag_paths[2]}/m.lowpriority', {}, writer)
+            adb = ['adb', '-s', options.android]
+            subprocess.run([*adb, 'reverse', '--no-rebind', 'tcp:18008', 'tcp:18008'], check=True)
+            try:
+                print('Sign in at http://127.0.0.1:18008 as room-tags-smoke.')
+                print('Commands: password (focus the password field first), swap, exit.')
+                orders = [0.1, 0.2]
+                commands = map(str.strip, sys.stdin)
+                for command in iter(lambda: next(commands, 'exit'), 'exit'):
+                    if command == 'password':
+                        injected = subprocess.run(
+                            [*adb, 'shell', 'input', 'text', password],
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                        )
+                        if injected.returncode:
+                            print('Could not enter the test password on Android.')
+                    elif command == 'swap':
+                        orders.reverse()
+                        for path, order in zip(tag_paths, orders):
+                            request('PUT', f'{path}/m.favourite', {'order': order}, writer)
+                        print('Swapped the two favourite order values on the homeserver.')
+            finally:
+                subprocess.run([*adb, 'reverse', '--remove', 'tcp:18008'], check=False)
     finally:
         process.terminate()
         process.wait(timeout=10)
