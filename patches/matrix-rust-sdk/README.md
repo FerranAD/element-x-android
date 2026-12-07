@@ -3,3 +3,19 @@
 The Android dependency `org.matrix.rustcomponents:sdk-android:26.12.02` was produced by Kotlin SDK release `sdk-v26.12.02` at commit `7efd66f9a3ecbf5b1ac63c41a898fa1db2bd216e`. That release pins Rust SDK commit `058d6ce64b4cfa815fc7e4074392243108f5e5a3`. [Kotlin SDK release commit](https://github.com/matrix-org/matrix-rust-components-kotlin/commit/7efd66f9a3ecbf5b1ac63c41a898fa1db2bd216e)
 
 Apply `favourite-order.patch` from the root of a clean Rust SDK checkout at that revision using `git apply /path/to/favourite-order.patch`. It exposes the standard Matrix favourite order through the existing room info binding and reads it from cached room account data. It requires a rebuild of both the native library and the generated Kotlin binding. The app still uses the upstream artifact until that rebuild and the Kotlin room-list integration are ready.
+
+## Build the Android binding locally
+
+Use the Kotlin SDK checkout at the release commit listed above. Its build uses JDK 17, Android platform 34, and Android NDK `29.0.14206865`. Use the Rust version required by the pinned SDK, install `cargo-ndk`, and set `ANDROID_NDK_HOME` to the NDK directory. From the Kotlin SDK checkout, run the upstream build scripts against the patched Rust checkout.
+
+```sh
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+
+rust_sdk=/absolute/path/to/patched-matrix-rust-sdk
+for target in aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android; do
+    bash scripts/build-rust-for-target.sh -r -p "$rust_sdk" -m sdk -t "$target" || exit 1
+done
+bash scripts/build-aar.sh -r -m sdk
+```
+
+The AAR is written to `sdk/sdk-android/build/outputs/aar/sdk-android-release.aar`. Verify that it contains the generated `RoomInfo` binding and `libmatrix_sdk_ffi.so` for every target before using it as a dependency. Build the Kotlin sources and native libraries from the same patched SDK revision because UniFFI checks their compatibility. [Upstream Android SDK release workflow](https://github.com/matrix-org/matrix-rust-components-kotlin/blob/7efd66f9a3ecbf5b1ac63c41a898fa1db2bd216e/.github/workflows/release_sdk_parallel.yml)
