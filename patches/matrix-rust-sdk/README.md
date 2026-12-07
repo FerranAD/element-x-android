@@ -25,3 +25,5 @@ For an emulator smoke test, build just the emulator's ABI and copy the resulting
 On NixOS, provision the Android tools with `androidenv.composeAndroidPackages` using platform `34`, Build Tools `34.0.0`, and NDK `29.0.14206865`. Set `ANDROID_HOME` to the composition's `libexec/android-sdk` directory and `ANDROID_NDK_HOME` to its `ndk/29.0.14206865` directory. This uses tools adapted for the NixOS dynamic loader.
 
 For a release build, use the four-ABI AAR and pass `-PusePatchedFavouriteOrderForRelease=true`. Gradle checks the archive before compiling the release variant. This option also enables the patched binding for debug tests.
+
+For an emulator-only SDK build on a low-memory VM, omit `-r` from `build-rust-for-target.sh` and set `CARGO_PROFILE_RELDEV_OPT_LEVEL=1 CARGO_PROFILE_RELDEV_DEBUG=0 CARGO_BUILD_JOBS=2`. This avoids the full link-time optimisation used by the upstream release profile. Use the normal release profile for distribution archives.
