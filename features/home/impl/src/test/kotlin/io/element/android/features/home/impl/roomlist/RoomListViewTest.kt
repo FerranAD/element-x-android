@@ -88,6 +88,39 @@ class RoomListViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `disabling low priority grouping returns unread rooms to the main list`() = runAndroidComposeUiTest {
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(
+                    summaries = persistentListOf(
+                        aRoomListRoomSummary(id = "!low:domain", name = "Low priority room", isMarkedUnread = true).copy(isLowPriority = true),
+                    ),
+                ).copy(lowPrioritySectionEnabled = false),
+            ),
+        )
+
+        onNodeWithText("Low priority room").assertIsDisplayed()
+        onNodeWithText("1 unread conversation").assertDoesNotExist()
+    }
+
+    @Test
+    fun `collapsed low priority section can hide the unread count`() = runAndroidComposeUiTest {
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(
+                    summaries = persistentListOf(
+                        aRoomListRoomSummary(id = "!low:domain", name = "Low priority room", isMarkedUnread = true).copy(isLowPriority = true),
+                    ),
+                ).copy(showLowPriorityUnreadCount = false),
+            ),
+        )
+
+        onNodeWithText("Low priority room").assertDoesNotExist()
+        onNodeWithText("1 unread conversation").assertDoesNotExist()
+        clickOn(R.string.screen_roomlist_low_priority)
+    }
+
+    @Test
     fun `favourites appear above recent rooms in a stable order with a pin`() = runAndroidComposeUiTest {
         setRoomListView(
             state = aRoomListState(

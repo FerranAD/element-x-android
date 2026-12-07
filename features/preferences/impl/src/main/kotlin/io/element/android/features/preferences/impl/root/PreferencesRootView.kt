@@ -137,6 +137,7 @@ fun PreferencesRootView(
                 onOpenMediaSettings = onOpenMediaSettings,
                 onOpenLocationSettings = onOpenLocationSettings,
             )
+            RoomOrganisationSection(state)
             // General section
             GeneralSection(
                 state = state,
@@ -246,12 +247,6 @@ private fun AppSettingsSection(
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Lock())),
             onClick = onOpenLockScreenSettings,
         )
-        ListItem(
-            content = { Text(stringResource(R.string.screen_settings_show_favourites_at_top)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.PinSolid())),
-            trailingContent = ListItemContent.Switch(checked = state.showFavouriteRoomsAtTop),
-            onClick = { state.eventSink(PreferencesRootEvent.SetShowFavouriteRoomsAtTop(!state.showFavouriteRoomsAtTop)) },
-        )
         if (state.showLocationSettings) {
             ListItem(
                 content = { Text(stringResource(id = CommonStrings.common_location_sharing)) },
@@ -259,6 +254,39 @@ private fun AppSettingsSection(
                 onClick = onOpenLocationSettings,
             )
         }
+    }
+}
+
+@Composable
+private fun RoomOrganisationSection(state: PreferencesRootState) {
+    PreferenceCategory(title = stringResource(R.string.screen_settings_chat_organisation)) {
+        ListItem(
+            content = { Text(stringResource(R.string.screen_settings_show_favourites_at_top)) },
+            trailingContent = ListItemContent.Switch(checked = state.showFavouriteRoomsAtTop),
+            onClick = { state.eventSink(PreferencesRootEvent.SetShowFavouriteRoomsAtTop(!state.showFavouriteRoomsAtTop)) },
+        )
+        ListItem(
+            content = { Text(stringResource(R.string.screen_settings_show_low_priority_section)) },
+            trailingContent = ListItemContent.Switch(checked = state.lowPrioritySectionEnabled),
+            onClick = { state.eventSink(PreferencesRootEvent.SetLowPrioritySectionEnabled(!state.lowPrioritySectionEnabled)) },
+        )
+        if (state.lowPrioritySectionEnabled) {
+            ListItem(
+                content = { Text(stringResource(R.string.screen_settings_collapse_low_priority_by_default)) },
+                trailingContent = ListItemContent.Switch(checked = state.collapseLowPriorityByDefault),
+                onClick = { state.eventSink(PreferencesRootEvent.SetCollapseLowPriorityByDefault(!state.collapseLowPriorityByDefault)) },
+            )
+            ListItem(
+                content = { Text(stringResource(R.string.screen_settings_show_low_priority_unread_count)) },
+                trailingContent = ListItemContent.Switch(checked = state.showLowPriorityUnreadCount),
+                onClick = { state.eventSink(PreferencesRootEvent.SetShowLowPriorityUnreadCount(!state.showLowPriorityUnreadCount)) },
+            )
+        }
+        ListItem(
+            content = { Text(stringResource(R.string.screen_settings_reset_chat_organisation)) },
+            supportingContent = { Text(stringResource(R.string.screen_settings_reset_chat_organisation_description)) },
+            onClick = { state.eventSink(PreferencesRootEvent.ResetRoomOrganisation) },
+        )
     }
 }
 

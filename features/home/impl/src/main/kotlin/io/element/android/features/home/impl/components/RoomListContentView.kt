@@ -225,7 +225,7 @@ private fun RoomsView(
     } else {
         RoomsViewList(
             state = state,
-            groupLowPriorityRooms = !hasAnyFilterSelected,
+            groupLowPriorityRooms = state.lowPrioritySectionEnabled && !hasAnyFilterSelected,
             hideInvitesAvatars = hideInvitesAvatars,
             eventSink = eventSink,
             onSetUpRecoveryClick = onSetUpRecoveryClick,
@@ -382,7 +382,11 @@ private fun RoomsViewList(
         }
         if (lowPriorityRooms.isNotEmpty()) {
             item {
-                val unreadRooms = lowPriorityRooms.count { it.value.hasNewContent }
+                val unreadRooms = if (state.showLowPriorityUnreadCount && !lowPriorityExpanded) {
+                    lowPriorityRooms.count { it.value.hasNewContent }
+                } else {
+                    0
+                }
                 LowPriorityRoomListHeader(
                     expanded = lowPriorityExpanded,
                     unreadRooms = unreadRooms,

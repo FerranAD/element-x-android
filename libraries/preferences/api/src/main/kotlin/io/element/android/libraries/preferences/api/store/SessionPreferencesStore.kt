@@ -88,8 +88,21 @@ interface SessionPreferencesStore {
 
     suspend fun setLowPriorityRoomsExpanded(expanded: Boolean)
 
-    /** Whether the low-priority room section is expanded. Defaults to false. */
+    /** Whether the low-priority room section is expanded, falling back to the configured default. */
     fun areLowPriorityRoomsExpanded(): Flow<Boolean>
+
+    suspend fun setLowPrioritySectionEnabled(enabled: Boolean)
+    fun isLowPrioritySectionEnabled(): Flow<Boolean>
+
+    /** Sets the default and clears the previous expansion choice. */
+    suspend fun setCollapseLowPriorityByDefault(collapse: Boolean)
+    fun collapseLowPriorityByDefault(): Flow<Boolean>
+
+    suspend fun setShowLowPriorityUnreadCount(show: Boolean)
+    fun showLowPriorityUnreadCount(): Flow<Boolean>
+
+    /** Restores the room list display defaults for this session. */
+    suspend fun resetRoomOrganisation()
 
     /** Erases every preference of this session, so they all fall back to their defaults. */
     suspend fun clear()

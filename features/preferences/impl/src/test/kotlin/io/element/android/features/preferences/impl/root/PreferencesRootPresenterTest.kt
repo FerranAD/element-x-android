@@ -401,6 +401,27 @@ class PreferencesRootPresenterTest {
         }
     }
 
+    @Test
+    fun `present - room organisation can be configured and reset without clearing other preferences`() = runTest {
+        val sessionPreferencesStore = InMemorySessionPreferencesStore()
+        sessionPreferencesStore.setSendPublicReadReceipts(false)
+        createPreferencesRootPresenter(sessionPreferencesStore = sessionPreferencesStore).test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(PreferencesRootEvent.SetLowPrioritySectionEnabled(false))
+            val disabled = consumeItemsUntilPredicate { !it.lowPrioritySectionEnabled }.last()
+            disabled.eventSink(PreferencesRootEvent.SetCollapseLowPriorityByDefault(false))
+            val expandedByDefault = consumeItemsUntilPredicate { !it.collapseLowPriorityByDefault }.last()
+            assertThat(sessionPreferencesStore.areLowPriorityRoomsExpanded().first()).isTrue()
+            expandedByDefault.eventSink(PreferencesRootEvent.SetShowLowPriorityUnreadCount(false))
+            val withoutUnreadCount = consumeItemsUntilPredicate { !it.showLowPriorityUnreadCount }.last()
+            withoutUnreadCount.eventSink(PreferencesRootEvent.ResetRoomOrganisation)
+            consumeItemsUntilPredicate { it.lowPrioritySectionEnabled && it.collapseLowPriorityByDefault && it.showLowPriorityUnreadCount }
+            assertThat(sessionPreferencesStore.areLowPriorityRoomsExpanded().first()).isFalse()
+            assertThat(sessionPreferencesStore.isSendPublicReadReceiptsEnabled().first()).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private suspend fun <T> ReceiveTurbine<T>.awaitFirstItem(): T {
         skipItems(1)
         return awaitItem()

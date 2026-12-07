@@ -12,5 +12,9 @@ sealed interface PreferencesRootEvent {
     data object OnVersionInfoClick : PreferencesRootEvent
     data object ToggleOtherAccountsExpanded : PreferencesRootEvent
     data class SetShowFavouriteRoomsAtTop(val show: Boolean) : PreferencesRootEvent
+    data class SetLowPrioritySectionEnabled(val enabled: Boolean) : PreferencesRootEvent
+    data class SetCollapseLowPriorityByDefault(val collapse: Boolean) : PreferencesRootEvent
+    data class SetShowLowPriorityUnreadCount(val show: Boolean) : PreferencesRootEvent
+    data object ResetRoomOrganisation : PreferencesRootEvent
     data class SetTheme(val theme: ThemeOption) : PreferencesRootEvent
 }

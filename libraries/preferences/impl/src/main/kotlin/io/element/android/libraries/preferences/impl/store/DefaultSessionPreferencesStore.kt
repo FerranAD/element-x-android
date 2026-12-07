@@ -47,6 +47,9 @@ class DefaultSessionPreferencesStore(
     private val skipSessionVerification = booleanPreferencesKey("skipSessionVerification")
     private val compressImages = booleanPreferencesKey("compressMedia")
     private val showFavouriteRoomsAtTop = booleanPreferencesKey("showFavouriteRoomsAtTop")
+    private val lowPrioritySectionEnabled = booleanPreferencesKey("lowPrioritySectionEnabled")
+    private val collapseLowPriorityByDefault = booleanPreferencesKey("collapseLowPriorityByDefault")
+    private val showLowPriorityUnreadCount = booleanPreferencesKey("showLowPriorityUnreadCount")
     private val lowPriorityRoomsExpanded = booleanPreferencesKey("lowPriorityRoomsExpanded")
     private val compressMediaPreset = stringPreferencesKey("compressMediaPreset")
 
@@ -100,7 +103,34 @@ class DefaultSessionPreferencesStore(
     override fun showFavouriteRoomsAtTop(): Flow<Boolean> = get(showFavouriteRoomsAtTop) { true }
 
     override suspend fun setLowPriorityRoomsExpanded(expanded: Boolean) = update(lowPriorityRoomsExpanded, expanded)
-    override fun areLowPriorityRoomsExpanded(): Flow<Boolean> = get(lowPriorityRoomsExpanded) { false }
+    override fun areLowPriorityRoomsExpanded(): Flow<Boolean> = store.data.map { prefs ->
+        prefs[lowPriorityRoomsExpanded] ?: !(prefs[collapseLowPriorityByDefault] ?: true)
+    }
+
+    override suspend fun setLowPrioritySectionEnabled(enabled: Boolean) = update(lowPrioritySectionEnabled, enabled)
+    override fun isLowPrioritySectionEnabled(): Flow<Boolean> = get(lowPrioritySectionEnabled) { true }
+
+    override suspend fun setCollapseLowPriorityByDefault(collapse: Boolean) {
+        store.edit { prefs ->
+            prefs[collapseLowPriorityByDefault] = collapse
+            prefs.remove(lowPriorityRoomsExpanded)
+        }
+    }
+
+    override fun collapseLowPriorityByDefault(): Flow<Boolean> = get(collapseLowPriorityByDefault) { true }
+
+    override suspend fun setShowLowPriorityUnreadCount(show: Boolean) = update(showLowPriorityUnreadCount, show)
+    override fun showLowPriorityUnreadCount(): Flow<Boolean> = get(showLowPriorityUnreadCount) { true }
+
+    override suspend fun resetRoomOrganisation() {
+        store.edit { prefs ->
+            prefs.remove(showFavouriteRoomsAtTop)
+            prefs.remove(lowPrioritySectionEnabled)
+            prefs.remove(collapseLowPriorityByDefault)
+            prefs.remove(lowPriorityRoomsExpanded)
+            prefs.remove(showLowPriorityUnreadCount)
+        }
+    }
 
     override suspend fun clear() {
         dataStoreFile.safeDelete()

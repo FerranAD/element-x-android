@@ -146,6 +146,10 @@ class PreferencesRootPresenter(
 
         val showFavouriteRoomsAtTop by remember { sessionPreferencesStore.showFavouriteRoomsAtTop() }.collectAsState(true)
 
+        val lowPrioritySectionEnabled by remember { sessionPreferencesStore.isLowPrioritySectionEnabled() }.collectAsState(true)
+        val collapseLowPriorityByDefault by remember { sessionPreferencesStore.collapseLowPriorityByDefault() }.collectAsState(true)
+        val showLowPriorityUnreadCount by remember { sessionPreferencesStore.showLowPriorityUnreadCount() }.collectAsState(true)
+
         fun handleEvent(event: PreferencesRootEvent) {
             when (event) {
                 is PreferencesRootEvent.OnVersionInfoClick -> {
@@ -156,6 +160,18 @@ class PreferencesRootPresenter(
                 }
                 is PreferencesRootEvent.SetShowFavouriteRoomsAtTop -> sessionCoroutineScope.launch {
                     sessionPreferencesStore.setShowFavouriteRoomsAtTop(event.show)
+                }
+                is PreferencesRootEvent.SetLowPrioritySectionEnabled -> sessionCoroutineScope.launch {
+                    sessionPreferencesStore.setLowPrioritySectionEnabled(event.enabled)
+                }
+                is PreferencesRootEvent.SetCollapseLowPriorityByDefault -> sessionCoroutineScope.launch {
+                    sessionPreferencesStore.setCollapseLowPriorityByDefault(event.collapse)
+                }
+                is PreferencesRootEvent.SetShowLowPriorityUnreadCount -> sessionCoroutineScope.launch {
+                    sessionPreferencesStore.setShowLowPriorityUnreadCount(event.show)
+                }
+                PreferencesRootEvent.ResetRoomOrganisation -> sessionCoroutineScope.launch {
+                    sessionPreferencesStore.resetRoomOrganisation()
                 }
                 is PreferencesRootEvent.SetTheme -> sessionCoroutineScope.launch {
                     when (event.theme) {
@@ -185,6 +201,9 @@ class PreferencesRootPresenter(
             showLocationSettings = isLocationServiceAvailable,
             snackbarMessage = snackbarMessage,
             showFavouriteRoomsAtTop = showFavouriteRoomsAtTop,
+            lowPrioritySectionEnabled = lowPrioritySectionEnabled,
+            collapseLowPriorityByDefault = collapseLowPriorityByDefault,
+            showLowPriorityUnreadCount = showLowPriorityUnreadCount,
             eventSink = ::handleEvent,
         )
     }

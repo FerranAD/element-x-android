@@ -2,4 +2,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <resources>
     <string name="screen_settings_show_favourites_at_top">Show favourites at the top</string>
+    <string name="screen_settings_chat_organisation">Chat organisation</string>
+    <string name="screen_settings_show_low_priority_section">Show low-priority section</string>
+    <string name="screen_settings_collapse_low_priority_by_default">Collapse low-priority conversations by default</string>
+    <string name="screen_settings_show_low_priority_unread_count">Show unread count for low-priority conversations</string>
+    <string name="screen_settings_reset_chat_organisation">Reset chat organisation</string>
+    <string name="screen_settings_reset_chat_organisation_description">Restore the default chat list display for this account.</string>
 </resources>

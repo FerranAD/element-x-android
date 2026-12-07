@@ -266,6 +266,8 @@ class RoomListPresenter(
         }
         val loadingState by roomListDataSource.loadingState.collectAsState()
         val showFavouriteRoomsAtTop by remember { sessionPreferencesStore.showFavouriteRoomsAtTop() }.collectAsState(true)
+        val lowPrioritySectionEnabled by remember { sessionPreferencesStore.isLowPrioritySectionEnabled() }.collectAsState(true)
+        val showLowPriorityUnreadCount by remember { sessionPreferencesStore.showLowPriorityUnreadCount() }.collectAsState(true)
         val lowPriorityRoomsExpanded by remember { sessionPreferencesStore.areLowPriorityRoomsExpanded() }.collectAsState(false)
         val showEmpty by remember {
             derivedStateOf {
@@ -294,6 +296,8 @@ class RoomListPresenter(
                     showUnreadCount = showUnreadCount,
                     lowPriorityRoomsExpanded = lowPriorityRoomsExpanded,
                     showFavouriteRoomsAtTop = showFavouriteRoomsAtTop,
+                    lowPrioritySectionEnabled = lowPrioritySectionEnabled,
+                    showLowPriorityUnreadCount = showLowPriorityUnreadCount,
                     fullScreenIntentPermissionsState = fullScreenIntentPermissionsPresenter.present(),
                     batteryOptimizationState = batteryOptimizationPresenter.present(),
                     summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),

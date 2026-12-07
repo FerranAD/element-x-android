@@ -37,6 +37,9 @@ data class PreferencesRootState(
     val showLocationSettings: Boolean,
     val snackbarMessage: SnackbarMessage?,
     val showFavouriteRoomsAtTop: Boolean = true,
+    val lowPrioritySectionEnabled: Boolean = true,
+    val collapseLowPriorityByDefault: Boolean = true,
+    val showLowPriorityUnreadCount: Boolean = true,
     val eventSink: (PreferencesRootEvent) -> Unit,
 )
 

@@ -32,6 +32,9 @@ class InMemorySessionPreferencesStore(
     private val doesCompressMedia = MutableStateFlow(doesCompressMedia)
     private val videoCompressionPreset = MutableStateFlow(videoCompressionPreset)
     private val showFavouriteRoomsAtTop = MutableStateFlow(true)
+    private val lowPrioritySectionEnabled = MutableStateFlow(true)
+    private val collapseLowPriorityByDefault = MutableStateFlow(true)
+    private val showLowPriorityUnreadCount = MutableStateFlow(true)
     private val lowPriorityRoomsExpanded = MutableStateFlow(false)
     var clearCallCount = 0
         private set
@@ -98,9 +101,34 @@ class InMemorySessionPreferencesStore(
 
     override fun areLowPriorityRoomsExpanded(): Flow<Boolean> = lowPriorityRoomsExpanded
 
+    override suspend fun setLowPrioritySectionEnabled(enabled: Boolean) {
+        lowPrioritySectionEnabled.value = enabled
+    }
+
+    override fun isLowPrioritySectionEnabled(): Flow<Boolean> = lowPrioritySectionEnabled
+
+    override suspend fun setCollapseLowPriorityByDefault(collapse: Boolean) {
+        collapseLowPriorityByDefault.value = collapse
+        lowPriorityRoomsExpanded.value = !collapse
+    }
+
+    override fun collapseLowPriorityByDefault(): Flow<Boolean> = collapseLowPriorityByDefault
+
+    override suspend fun setShowLowPriorityUnreadCount(show: Boolean) {
+        showLowPriorityUnreadCount.value = show
+    }
+
+    override fun showLowPriorityUnreadCount(): Flow<Boolean> = showLowPriorityUnreadCount
+
+    override suspend fun resetRoomOrganisation() {
+        setShowFavouriteRoomsAtTop(true)
+        setLowPrioritySectionEnabled(true)
+        setCollapseLowPriorityByDefault(true)
+        setShowLowPriorityUnreadCount(true)
+    }
+
     override suspend fun clear() {
-        lowPriorityRoomsExpanded.value = false
-        showFavouriteRoomsAtTop.value = true
+        resetRoomOrganisation()
         clearCallCount++
         isSendPublicReadReceiptsEnabled.tryEmit(true)
     }
