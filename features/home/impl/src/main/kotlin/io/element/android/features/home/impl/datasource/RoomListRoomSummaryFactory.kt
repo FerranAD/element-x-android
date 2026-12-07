@@ -59,6 +59,7 @@ class RoomListRoomSummaryFactory(
             },
             isDirect = roomInfo.isDirect,
             isFavorite = roomInfo.isFavorite,
+            favouriteOrder = roomInfo.favouriteOrder,
             isLowPriority = roomInfo.isLowPriority,
             inviteSender = roomInfo.inviter?.toInviteSender(),
             isDm = roomInfo.isDm,

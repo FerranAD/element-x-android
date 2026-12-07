@@ -79,6 +79,7 @@ data class RoomInfo(
     val privilegedCreatorRole: Boolean,
     val isLowPriority: Boolean,
     val activeCallIntentConsensus: CallIntentConsensus,
+    val favouriteOrder: Double? = null,
 ) {
     val aliases: List<RoomAlias>
         get() = listOfNotNull(canonicalAlias) + alternativeAliases

@@ -199,6 +199,27 @@ class RoomListViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `Matrix favourite order comes before favourites without an order`() = runAndroidComposeUiTest {
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(
+                    summaries = persistentListOf(
+                        aRoomListRoomSummary(id = "!a:domain", name = "Unordered favourite", isFavorite = true),
+                        aRoomListRoomSummary(id = "!b:domain", name = "Later favourite", isFavorite = true).copy(favouriteOrder = 0.75),
+                        aRoomListRoomSummary(id = "!z:domain", name = "Earlier favourite", isFavorite = true).copy(favouriteOrder = 0.25),
+                    ),
+                ),
+            ),
+        )
+
+        val earlier = onNodeWithText("Earlier favourite").getUnclippedBoundsInRoot().top
+        val later = onNodeWithText("Later favourite").getUnclippedBoundsInRoot().top
+        val unordered = onNodeWithText("Unordered favourite").getUnclippedBoundsInRoot().top
+        assertThat(earlier.value).isLessThan(later.value)
+        assertThat(later.value).isLessThan(unordered.value)
+    }
+
+    @Test
     fun `disabling favourite grouping restores the source order`() = runAndroidComposeUiTest {
         setRoomListView(
             state = aRoomListState(

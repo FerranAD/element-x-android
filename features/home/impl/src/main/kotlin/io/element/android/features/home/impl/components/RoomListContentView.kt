@@ -265,8 +265,11 @@ private fun RoomsViewList(
             val (favourites, remaining) = normalRooms.partition { (_, room) ->
                 room.displayType == RoomSummaryDisplayType.ROOM && room.isFavorite
             }
-            // Room ID gives entries without available tag order a deterministic, activity-independent position.
-            favourites.sortedBy { it.value.roomId.value } to remaining
+            // Matrix places rooms without an order after those with an explicit order.
+            favourites.sortedWith(
+                compareBy<IndexedValue<RoomListRoomSummary>> { it.value.favouriteOrder ?: Double.POSITIVE_INFINITY }
+                    .thenBy { it.value.roomId.value },
+            ) to remaining
         } else {
             emptyList<IndexedValue<RoomListRoomSummary>>() to normalRooms
         }
