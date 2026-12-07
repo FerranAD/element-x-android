@@ -29,9 +29,13 @@ import io.element.android.features.home.impl.HomeView
 import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.aHomeState
 import io.element.android.features.home.impl.components.RoomListMenuAction
+import io.element.android.features.home.impl.filters.RoomListFilter
+import io.element.android.features.home.impl.filters.aRoomListFiltersState
+import io.element.android.features.home.impl.filters.selection.FilterSelectionState
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
 import io.element.android.features.home.impl.model.aRoomListRoomSummary
+import io.element.android.features.home.impl.spacefilters.aSelectedSpaceFiltersState
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureNeverCalled
@@ -105,6 +109,38 @@ class RoomListViewTest : RobolectricTest() {
         onNodeWithText("Hidden last room").assertDoesNotExist()
         events.assertSingle(RoomListEvent.UpdateVisibleRange(1..1, visibleRoomIds = emptyList()))
     }
+
+    @Test
+    fun `unread filter shows low priority conversations even while the section is collapsed`() = runAndroidComposeUiTest {
+        setRoomListView(
+            state = aRoomListState(
+                filtersState = aRoomListFiltersState(
+                    filterSelectionStates = listOf(FilterSelectionState(RoomListFilter.Unread, isSelected = true)),
+                ),
+                contentState = aLowPriorityContent(),
+            ),
+        )
+
+        onNodeWithText("Low priority room").assertIsDisplayed()
+    }
+
+    @Test
+    fun `selected Space shows low priority conversations even while the section is collapsed`() = runAndroidComposeUiTest {
+        setRoomListView(
+            state = aRoomListState(
+                spaceFiltersState = aSelectedSpaceFiltersState(),
+                contentState = aLowPriorityContent(),
+            ),
+        )
+
+        onNodeWithText("Low priority room").assertIsDisplayed()
+    }
+
+    private fun aLowPriorityContent() = aRoomsContentState(
+        summaries = persistentListOf(
+            aRoomListRoomSummary(id = "!low:domain", name = "Low priority room", isMarkedUnread = true).copy(isLowPriority = true),
+        ),
+    )
 
     @Test
     fun `disabling low priority grouping returns unread rooms to the main list`() = runAndroidComposeUiTest {

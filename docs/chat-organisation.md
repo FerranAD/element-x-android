@@ -7,3 +7,9 @@ Favourite and low-priority membership use the Matrix `m.favourite` and `m.lowpri
 Resetting chat organisation restores the local defaults for the account and keeps Matrix tags, notification settings and other account preferences intact.
 
 The current Android room summary exposes favourite membership without the tag's optional `order` value. The pinned section sorts by Matrix room ID to keep the order stable as conversations receive new messages. Pinning order across devices still requires access to the tag's order value.
+
+## SDK support for pin order
+
+The pinned Android binding, `org.matrix.rustcomponents:sdk-android:26.12.02`, can write a standard order value through `Room.setIsFavourite`. It can also observe room tag changes. That observer supplies updates after registration, so it cannot by itself restore the order for rooms whose tags are already cached when the app opens. The binding's `RoomInfo` contains the favourite flag but has no corresponding order field. [Room tag write API](https://github.com/matrix-org/matrix-rust-sdk/blob/main/bindings/matrix-sdk-ffi/src/room/mod.rs) · [Room account data observer](https://github.com/matrix-org/matrix-rust-sdk/blob/main/bindings/matrix-sdk-ffi/src/client.rs)
+
+Expose the cached favourite order and its sync updates through the SDK room summary when the binding supports both. Matrix clients display explicit values in ascending order, followed by favourites without an explicit value. This lets the app reuse the SDK's existing room list and tag sync without an additional homeserver request per favourite. [Matrix room tags](https://spec.matrix.org/latest/client-server-api/#room-tagging)
