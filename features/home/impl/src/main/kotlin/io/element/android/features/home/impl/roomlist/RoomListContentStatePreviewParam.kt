@@ -10,6 +10,7 @@ package io.element.android.features.home.impl.roomlist
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.impl.model.aRoomListRoomSummary
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
 import io.element.android.libraries.fullscreenintent.api.aFullScreenIntentPermissionsState
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -33,6 +34,12 @@ open class RoomListContentStatePreviewParam : PreviewParameterProvider<RoomListC
             aRoomsContentState(
                 showSwipeAvatarBanner = true,
             ),
+            aRoomsContentState(
+                summaries = persistentListOf(aRoomListRoomSummary().copy(isLowPriority = true, isMarkedUnread = true)),
+            ),
+            aRoomsContentState(
+                summaries = persistentListOf(aRoomListRoomSummary().copy(isLowPriority = true, isMarkedUnread = true)),
+            ).copy(lowPriorityRoomsExpanded = true),
         )
 }
 

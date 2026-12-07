@@ -81,6 +81,11 @@ interface SessionPreferencesStore {
     /** The video compression preset; defaults to [VideoCompressionPreset.STANDARD], including when the stored value is unreadable. */
     fun getVideoCompressionPreset(): Flow<VideoCompressionPreset>
 
+    suspend fun setLowPriorityRoomsExpanded(expanded: Boolean)
+
+    /** Whether the low-priority room section is expanded. Defaults to false. */
+    fun areLowPriorityRoomsExpanded(): Flow<Boolean>
+
     /** Erases every preference of this session, so they all fall back to their defaults. */
     suspend fun clear()
 }

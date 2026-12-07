@@ -30,10 +30,18 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
@@ -55,13 +63,14 @@ import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.features.home.impl.roomlist.toRoomListBanner
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.anUnselectedSpaceFiltersState
+import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.IconSource
+import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.Text
-import io.element.android.libraries.designsystem.utils.OnVisibleRangeChangeEffect
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsEvent
 import io.element.android.libraries.push.api.battery.BatteryOptimizationEvent
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -216,6 +225,7 @@ private fun RoomsView(
     } else {
         RoomsViewList(
             state = state,
+            groupLowPriorityRooms = !hasAnyFilterSelected,
             hideInvitesAvatars = hideInvitesAvatars,
             eventSink = eventSink,
             onSetUpRecoveryClick = onSetUpRecoveryClick,
@@ -231,6 +241,7 @@ private fun RoomsView(
 @Composable
 private fun RoomsViewList(
     state: RoomListContentState.Rooms,
+    groupLowPriorityRooms: Boolean,
     hideInvitesAvatars: Boolean,
     eventSink: (RoomListEvent) -> Unit,
     onSetUpRecoveryClick: () -> Unit,
@@ -244,10 +255,40 @@ private fun RoomsViewList(
     // The banner slot must never be 0px high, else the LazyColumn considers that it is not visible and it is
     // removed from the composition. A new banner would then be added above the visible area of the list.
     val bannerSlotMinHeight = with(LocalDensity.current) { 1.toDp() }
-    OnVisibleRangeChangeEffect(lazyListState) { visibleRange ->
-        // The first item of the list is the banner slot, remove it to get the range of the rooms
-        val roomsRange = (visibleRange.first - 1).coerceAtLeast(0)..<visibleRange.last
-        eventSink(RoomListEvent.UpdateVisibleRange(roomsRange))
+    val (normalRooms, lowPriorityRooms) = remember(state.summaries, groupLowPriorityRooms) {
+        state.summaries.withIndex().partition { (_, room) ->
+            !groupLowPriorityRooms || room.displayType != RoomSummaryDisplayType.ROOM || room.isFavorite || !room.isLowPriority
+        }
+    }
+    val lowPriorityExpanded = state.lowPriorityRoomsExpanded
+    val currentRooms by rememberUpdatedState(normalRooms)
+    val currentLowPriorityRooms by rememberUpdatedState(lowPriorityRooms)
+    val currentExpanded by rememberUpdatedState(lowPriorityExpanded)
+    val currentEventSink by rememberUpdatedState(eventSink)
+    LaunchedEffect(lazyListState) {
+        snapshotFlow {
+            val rooms = currentRooms
+            val lowPriority = currentLowPriorityRooms
+            val expanded = currentExpanded
+            val visibleRooms = lazyListState.layoutInfo.visibleItemsInfo.mapNotNull { item ->
+                // The first slot contains the banner. The low-priority heading follows the normal rooms.
+                val roomIndex = item.index - 1
+                if (roomIndex < rooms.size) {
+                    rooms.getOrNull(roomIndex)
+                } else if (expanded) {
+                    lowPriority.getOrNull(roomIndex - rooms.size - 1)
+                } else {
+                    null
+                }
+            }
+            val sourceRange = if (visibleRooms.isEmpty()) IntRange.EMPTY else {
+                visibleRooms.minOf { it.index }..visibleRooms.maxOf { it.index }
+            }
+            RoomListEvent.UpdateVisibleRange(
+                range = sourceRange,
+                visibleRoomIds = if (lowPriority.isEmpty()) null else visibleRooms.map { it.value.roomId },
+            )
+        }.collect { currentEventSink(it) }
     }
     LazyColumn(
         state = lazyListState,
@@ -290,12 +331,8 @@ private fun RoomsViewList(
                 )
             }
         }
-        // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
-        // is moved to the top of the list.
-        itemsIndexed(
-            items = state.summaries,
-            contentType = { _, room -> room.contentType() },
-        ) { index, room ->
+        // Position-based list items retain the upstream scroll behaviour when rooms move.
+        val roomContent: @Composable (Int, IndexedValue<RoomListRoomSummary>, Int) -> Unit = { index, (_, room), lastIndex ->
             RoomSummaryRow(
                 room = room,
                 hideInviteAvatars = hideInvitesAvatars,
@@ -306,11 +343,45 @@ private fun RoomsViewList(
                 onClick = onRoomClick,
                 eventSink = eventSink,
             )
-            if (index != state.summaries.lastIndex) {
-                HorizontalDivider()
+            if (index != lastIndex) HorizontalDivider()
+        }
+        itemsIndexed(normalRooms, contentType = { _, entry -> entry.value.contentType() }) { index, entry ->
+            roomContent(index, entry, normalRooms.lastIndex)
+        }
+        if (lowPriorityRooms.isNotEmpty()) {
+            item {
+                val unreadRooms = lowPriorityRooms.count { it.value.hasNewContent }
+                LowPriorityRoomListHeader(
+                    expanded = lowPriorityExpanded,
+                    unreadRooms = unreadRooms,
+                    onClick = { eventSink(RoomListEvent.SetLowPriorityRoomsExpanded(!lowPriorityExpanded)) },
+                )
+            }
+            if (lowPriorityExpanded) {
+                itemsIndexed(lowPriorityRooms, contentType = { _, entry -> entry.value.contentType() }) { index, entry ->
+                    roomContent(index, entry, lowPriorityRooms.lastIndex)
+                }
             }
         }
     }
+}
+
+@Composable
+private fun LowPriorityRoomListHeader(expanded: Boolean, unreadRooms: Int, onClick: () -> Unit) {
+    val disclosureState = stringResource(if (expanded) CommonStrings.a11y_state_expanded else CommonStrings.a11y_state_collapsed)
+    ListItem(
+        modifier = Modifier.semantics { stateDescription = disclosureState },
+        content = { Text(stringResource(R.string.screen_roomlist_low_priority)) },
+        supportingContent = if (!expanded && unreadRooms > 0) {
+            { Text(pluralStringResource(R.plurals.screen_roomlist_low_priority_unread_rooms, unreadRooms, unreadRooms)) }
+        } else {
+            null
+        },
+        trailingContent = ListItemContent.Icon(
+            iconSource = IconSource.Vector(if (expanded) CompoundIcons.ChevronUp() else CompoundIcons.ChevronDown()),
+        ),
+        onClick = onClick,
+    )
 }
 
 /**

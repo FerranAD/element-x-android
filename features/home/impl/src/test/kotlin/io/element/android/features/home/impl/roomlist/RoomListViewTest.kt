@@ -13,6 +13,7 @@ package io.element.android.features.home.impl.roomlist
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +27,7 @@ import io.element.android.features.home.impl.aHomeState
 import io.element.android.features.home.impl.components.RoomListMenuAction
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
+import io.element.android.features.home.impl.model.aRoomListRoomSummary
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureNeverCalled
@@ -36,6 +38,7 @@ import io.element.android.tests.testutils.ensureCalledOnce
 import io.element.android.tests.testutils.ensureCalledOnceWithParam
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -57,6 +60,27 @@ class RoomListViewTest : RobolectricTest() {
                 RoomListEvent.UpdateVisibleRange(0..4),
             )
         )
+    }
+
+    @Test
+    fun `collapsed low priority section keeps tagged favourites visible and reports unread rooms`() = runAndroidComposeUiTest {
+        val events = EventsRecorder<RoomListEvent>()
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(
+                    summaries = persistentListOf(
+                        aRoomListRoomSummary(id = "!low:domain", name = "Hidden room", isMarkedUnread = true).copy(isLowPriority = true),
+                        aRoomListRoomSummary(id = "!fav:domain", name = "Visible favourite", isFavorite = true).copy(isLowPriority = true),
+                    ),
+                ),
+                eventSink = { if (it !is RoomListEvent.UpdateVisibleRange) events(it) },
+            ),
+        )
+        onNodeWithText("Hidden room").assertDoesNotExist()
+        onNodeWithText("Visible favourite").assertIsDisplayed()
+        onNodeWithText("1 unread conversation").assertIsDisplayed()
+        clickOn(R.string.screen_roomlist_low_priority)
+        events.assertSingle(RoomListEvent.SetLowPriorityRoomsExpanded(true))
     }
 
     @Test

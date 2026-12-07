@@ -96,22 +96,28 @@ class RoomListDataSource(
         roomList.updateFilter(filter)
     }
 
-    suspend fun updateVisibleRange(visibleRange: IntRange) = coroutineScope {
+    suspend fun updateVisibleRange(visibleRange: IntRange, visibleRoomIds: List<RoomId>? = null) = coroutineScope {
         launch {
-            roomList.updateVisibleRange(visibleRange, PAGINATION_THRESHOLD)
+            if (visibleRoomIds == null || !visibleRange.isEmpty()) {
+                roomList.updateVisibleRange(visibleRange, PAGINATION_THRESHOLD)
+            }
         }
         launch {
-            subscribeToVisibleRoomsIfNeeded(visibleRange)
+            subscribeToVisibleRoomsIfNeeded(visibleRange, visibleRoomIds)
         }
     }
 
     private var currentSubscribeToVisibleRoomsJob: Job? = null
-    private fun CoroutineScope.subscribeToVisibleRoomsIfNeeded(range: IntRange) {
+    private fun CoroutineScope.subscribeToVisibleRoomsIfNeeded(range: IntRange, visibleRoomIds: List<RoomId>?) {
         currentSubscribeToVisibleRoomsJob?.cancel()
         currentSubscribeToVisibleRoomsJob = launch {
             // Debounce the subscription to avoid subscribing to too many rooms
             delay(SUBSCRIBE_TO_VISIBLE_ROOMS_DEBOUNCE_IN_MILLIS)
 
+            if (visibleRoomIds != null) {
+                roomListService.subscribeToVisibleRooms(visibleRoomIds)
+                return@launch
+            }
             if (range.isEmpty()) return@launch
             val currentRoomList = roomSummariesFlow.first()
             // Use extended range to 'prefetch' the next rooms info

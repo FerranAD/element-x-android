@@ -12,7 +12,8 @@ import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.libraries.matrix.api.core.RoomId
 
 sealed interface RoomListEvent {
-    data class UpdateVisibleRange(val range: IntRange) : RoomListEvent
+    data class UpdateVisibleRange(val range: IntRange, val visibleRoomIds: List<RoomId>? = null) : RoomListEvent
+    data class SetLowPriorityRoomsExpanded(val expanded: Boolean) : RoomListEvent
     data object DismissRequestVerificationPrompt : RoomListEvent
     data object DismissBanner : RoomListEvent
     data object DismissNewNotificationSoundBanner : RoomListEvent

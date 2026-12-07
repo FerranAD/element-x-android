@@ -373,6 +373,20 @@ class RoomListPresenterTest {
     }
 
     @Test
+    fun `low priority disclosure is saved in the current session preferences`() = runTest {
+        val store = InMemorySessionPreferencesStore()
+        assertThat(store.areLowPriorityRoomsExpanded().first()).isFalse()
+        createRoomListPresenter(sessionPreferencesStore = store).test {
+            val eventSink = awaitItem().eventSink
+            eventSink(RoomListEvent.SetLowPriorityRoomsExpanded(true))
+            assertThat(store.areLowPriorityRoomsExpanded().first()).isTrue()
+            eventSink(RoomListEvent.SetLowPriorityRoomsExpanded(false))
+            assertThat(store.areLowPriorityRoomsExpanded().first()).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `low priority can be set and removed without overriding a favourite`() = runTest {
         val room = FakeBaseRoom()
         val client = FakeMatrixClient().apply {
@@ -821,5 +835,6 @@ class RoomListPresenterTest {
         coldStartWatcher = FakeAnalyticsColdStartWatcher(),
         featureFlagService = featureFlagService,
         sessionStore = sessionStore,
+        sessionPreferencesStore = sessionPreferencesStore,
     )
 }

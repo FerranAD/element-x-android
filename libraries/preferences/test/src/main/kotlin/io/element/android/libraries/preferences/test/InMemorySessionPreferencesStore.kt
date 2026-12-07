@@ -31,6 +31,7 @@ class InMemorySessionPreferencesStore(
     private val isSessionVerificationSkipped = MutableStateFlow(isSessionVerificationSkipped)
     private val doesCompressMedia = MutableStateFlow(doesCompressMedia)
     private val videoCompressionPreset = MutableStateFlow(videoCompressionPreset)
+    private val lowPriorityRoomsExpanded = MutableStateFlow(false)
     var clearCallCount = 0
         private set
 
@@ -84,7 +85,14 @@ class InMemorySessionPreferencesStore(
         return videoCompressionPreset
     }
 
+    override suspend fun setLowPriorityRoomsExpanded(expanded: Boolean) {
+        lowPriorityRoomsExpanded.value = expanded
+    }
+
+    override fun areLowPriorityRoomsExpanded(): Flow<Boolean> = lowPriorityRoomsExpanded
+
     override suspend fun clear() {
+        lowPriorityRoomsExpanded.value = false
         clearCallCount++
         isSendPublicReadReceiptsEnabled.tryEmit(true)
     }
