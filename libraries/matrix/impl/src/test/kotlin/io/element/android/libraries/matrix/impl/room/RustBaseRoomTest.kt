@@ -24,6 +24,7 @@ import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.defaultRoomPowerLevelValues
+import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.SharingStarted
@@ -158,10 +159,28 @@ class RustBaseRoomTest {
         rustBaseRoom.destroy()
     }
 
+    @Test
+    fun `favouriting sends an increasing Matrix tag order and removal carries no order`() = runTest {
+        val clock = FakeSystemClock(1_000_000_000_000L)
+        val updates = mutableListOf<Pair<Boolean, Double?>>()
+        val room = createRustBaseRoom(
+            innerRoom = FakeFfiRoom(setFavourite = { favourite, order -> updates.add(favourite to order) }),
+            systemClock = clock,
+        )
+
+        room.setIsFavorite(true).getOrThrow()
+        clock.epochMillisResult = 2_000_000_000_000L
+        room.setIsFavorite(true).getOrThrow()
+        room.setIsFavorite(false).getOrThrow()
+
+        assertThat(updates).containsExactly(true to 0.1, true to 0.2, false to null).inOrder()
+    }
+
     private fun TestScope.createRustBaseRoom(
         initialRoomInfo: RoomInfo = aRoomInfo(),
         innerRoom: FakeFfiRoom = FakeFfiRoom(),
         roomMembershipObserver: RoomMembershipObserver = RoomMembershipObserver(),
+        systemClock: FakeSystemClock = FakeSystemClock(),
     ): RustBaseRoom {
         val dispatchers = testCoroutineDispatchers()
         return RustBaseRoom(
@@ -177,6 +196,7 @@ class RustBaseRoomTest {
             sessionCoroutineScope = backgroundScope,
             roomInfoMapper = RoomInfoMapper(),
             initialRoomInfo = initialRoomInfo,
+            systemClock = systemClock,
         )
     }
 }

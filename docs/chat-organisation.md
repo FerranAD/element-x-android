@@ -6,6 +6,8 @@ Favourite and low-priority membership use the Matrix `m.favourite` and `m.lowpri
 
 Resetting chat organisation restores the local defaults for the account and keeps Matrix tags, notification settings and other account preferences intact.
 
+When adding a favourite, the fork writes a standard tag order derived from the device clock, with smaller values for earlier pins. Pins with identical values are ordered by room ID. Order values created by other clients are interpreted as their Matrix sort positions.
+
 The current Android room summary exposes favourite membership without the tag's optional `order` value. The pinned section sorts by Matrix room ID to keep the order stable as conversations receive new messages. Pinning order across devices still requires access to the tag's order value.
 
 ## SDK support for pin order

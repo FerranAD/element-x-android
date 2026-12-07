@@ -97,6 +97,7 @@ class RustRoomFactory(
         roomMembershipObserver = roomMembershipObserver,
         roomInfoMapper = roomInfoMapper,
         initialRoomInfo = roomInfoMapper.map(roomInfo),
+        systemClock = systemClock,
         sessionCoroutineScope = sessionCoroutineScope,
     )
 

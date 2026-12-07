@@ -36,6 +36,7 @@ class FakeFfiRoom(
     private val roomInfo: RoomInfo = aRustRoomInfo(id = roomId.value),
     // Required to use subscribeToRoomInfoUpdates, typically the `backgroundScope` of the test.
     private val testScope: CoroutineScope? = null,
+    private val setFavourite: (Boolean, Double?) -> Unit = { _, _ -> lambdaError() },
 ) : Room(NoHandle) {
     override fun id(): String {
         return roomId.value
@@ -47,6 +48,10 @@ class FakeFfiRoom(
 
     override suspend fun membersNoSync(): RoomMembersIterator {
         return getMembersNoSync()
+    }
+
+    override suspend fun setIsFavourite(isFavourite: Boolean, tagOrder: Double?) {
+        setFavourite(isFavourite, tagOrder)
     }
 
     override suspend fun leave() {

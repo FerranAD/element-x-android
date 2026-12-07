@@ -37,6 +37,7 @@ import io.element.android.libraries.matrix.impl.room.tombstone.map
 import io.element.android.libraries.matrix.impl.roomdirectory.map
 import io.element.android.libraries.matrix.impl.timeline.toRustReceiptType
 import io.element.android.libraries.matrix.impl.util.mxCallbackFlow
+import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +63,7 @@ class RustBaseRoom(
     sessionCoroutineScope: CoroutineScope,
     roomInfoMapper: RoomInfoMapper,
     initialRoomInfo: RoomInfo,
+    private val systemClock: SystemClock,
 ) : BaseRoom {
     override val roomId = RoomId(innerRoom.id())
 
@@ -199,7 +201,9 @@ class RustBaseRoom(
 
     override suspend fun setIsFavorite(isFavorite: Boolean): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
-            innerRoom.setIsFavourite(isFavorite, null)
+            // Scale milliseconds since the Unix epoch into Matrix's [0, 1] tag order range.
+            val order = if (isFavorite) (systemClock.epochMillis() / 10_000_000_000_000.0).coerceIn(0.0, 1.0) else null
+            innerRoom.setIsFavourite(isFavorite, order)
         }
     }
 
