@@ -4,7 +4,7 @@ The initial stable reference is [Element X Android v26.11.1](https://github.com/
 
 ## Enable and run the monitor
 
-Merge the workflow into the fork's default branch and enable Actions and the workflow in the fork if GitHub disabled them by default. In the repository's Actions settings, allow GitHub Actions to create pull requests. The workflow uses the built-in token. It runs daily at 06:25 UTC and can also be started from **Actions → Track stable Element X releases → Run workflow** on the default branch.
+Merge the workflow into the fork's default branch and enable Actions and the workflow in the fork if GitHub disabled them by default. In the repository's Actions settings, allow GitHub Actions to create pull requests. The workflow uses the built-in token. It runs daily at 06:25 UTC and after changes to the monitor or baseline on `develop`. To run it manually, use **Actions → Track stable Element X releases → Run workflow** on the default branch.
 
 A successful integration creates or updates a draft pull request from `integration/element-x-<tag>`. The pull request links to the release notes, comparison, and upstream security advisories. Review those sources for security fixes and prioritize any applicable updates. The workflow's verification job builds the F-Droid debug APK and runs unit tests for the exact candidate SHA. Check the run summary for the commit and pull request. GitHub may also require repository approval to run separate workflows triggered by a pull request created with the built-in token. [GitHub token documentation](https://docs.github.com/en/actions/concepts/security/github_token)
 
