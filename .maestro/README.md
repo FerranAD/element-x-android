@@ -64,7 +64,7 @@ Some tips to write robust tests:
 
 ## CI
 
-The CI is running the Maestro test suite using the workflow `.github/workflows/maestro-local.yml`, on each pull request opened from the main repository and on demand. The workflow:
+The Maestro workflow runs for pull requests from the same repository and on demand once the fork has dedicated test fixtures configured.
 
 - builds the `gplayDebug` APK;
 - starts an Android emulator, installs the APK and runs `.maestro/allTests.yaml` using the script `.github/workflows/scripts/maestro/maestro-local-with-screen-recording.sh`, which also records the screen and the logcat of the Rust SDK;
@@ -73,7 +73,7 @@ The CI is running the Maestro test suite using the workflow `.github/workflows/m
 
 Only one run can happen at a time, since all the runs use the same test accounts.
 
-The test account is `@maestroelement:matrix.org`. It contains a room `MyRoom` to be able to run the Maestro test suite. The GitHub secrets `MATRIX_MAESTRO_ACCOUNT_PASSWORD` and `MATRIX_MAESTRO_ACCOUNT_RECOVERY_KEY` contain its password and its recovery key. The invitees are `@maestroelement2:matrix.org` and `@maestroelement3:matrix.org`.
+Use a dedicated `matrix.org` test account with a room named `MyRoom`. Set the repository variables `MATRIX_MAESTRO_USERNAME` to its localpart and `MATRIX_MAESTRO_INVITEE1_MXID` and `MATRIX_MAESTRO_INVITEE2_MXID` to the two test invitees. Set `MATRIX_MAESTRO_ACCOUNT_PASSWORD` and `MATRIX_MAESTRO_ACCOUNT_RECOVERY_KEY` in GitHub Actions secrets. The suite sends messages in the test room and ends the dedicated account's sessions after the run.
 
 ## iOS
 
