@@ -1,0 +1,19 @@
+# Android identity
+
+Element X Enhanced is an unofficial fork of Element X Android. Its Android package is `com.github.ferranad.elementx`. Development and nightly builds use the `.debug` and `.nightly` suffixes. The Kotlin namespace stays `io.element.android.x`. Android uses the application ID to separate app data and provider authorities. Keep the application ID and signing certificate stable for in-place updates.
+
+## Authentication and links
+
+The OAuth client identifies itself with the public GitHub repository URL. The callback scheme follows the reverse-DNS prefix of that URL's host, as required for native Matrix OAuth clients. The release redirect is `com.github.ferranad.elementx:/`. Debug and nightly append their build suffix to the scheme. Both manifest registration and the SDK redirect provider read the same resource. [Matrix OAuth client registration](https://spec.matrix.org/latest/client-server-api/#client-registration)
+
+Homeservers with dynamic registration can register the fork's own metadata. Homeservers requiring static registration need a client registration for the relevant fork callback. The upstream static Third Room client ID belongs to Element X. The fork uses its own callback and client metadata. Password-based Matrix login uses the existing homeserver flow wherever the server supports it.
+
+The official Element HTTPS App Links alias is disabled. General `matrix:` links and Matrix.to's existing `element:` fallback can use the Android app chooser. A verified HTTPS App Link for the fork would require an owned domain and a Digital Asset Links association for the production package and signing certificate.
+
+## Notifications, calls, and sharing
+
+Firebase push is disabled because it requires a Firebase project and gateway configured for this application ID. UnifiedPush remains available through the user's distributor and its Matrix-compatible gateway. Notification channels are scoped by Android to each application. The embedded Element Call widget keeps its local asset origin, and call connectivity depends on the homeserver's MatrixRTC infrastructure.
+
+App startup and file sharing authorities derive from the application ID. Android Direct Share still points to the same activity class, and backed-up application data remains disabled in the manifest. Default crash report uploads to Element are disabled. Log sharing remains available through Android's share flow.
+
+See the [baseline build guide](android-baseline.md) for SDK setup. The F-Droid build is the intended independent distribution variant. Production signing and update verification are tracked separately.

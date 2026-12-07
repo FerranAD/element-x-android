@@ -3,13 +3,13 @@
 [![Element X Android Matrix room #element-x-android:matrix.org](https://img.shields.io/matrix/element-x-android:matrix.org.svg?label=%23element-x-android:matrix.org&logo=matrix&server_fqdn=matrix.org)](https://matrix.to/#/#element-x-android:matrix.org)
 [![Localazy](https://img.shields.io/endpoint?url=https%3A%2F%2Fconnect.localazy.com%2Fstatus%2Felement%2Fdata%3Fcontent%3Dall%26title%3Dlocalazy%26logo%3Dtrue)](https://localazy.com/p/element)
 
-# Element X Android
+# Element X Enhanced
 
-Element X Android is the next-generation [Matrix](https://matrix.org/) client provided by [Element](https://element.io/).
+Element X Enhanced is an unofficial fork of [Element X Android](https://github.com/element-hq/element-x-android), the Android [Matrix](https://matrix.org/) client developed by [Element](https://element.io/). The fork uses its own Android application ID and launcher icon. See [Android identity and service configuration](docs/android-identity.md).
 
 Compared to the previous-generation [Element Classic](https://github.com/element-hq/element-android), the application is a total rewrite, using the [Matrix Rust SDK](https://github.com/matrix-org/matrix-rust-sdk) underneath and targeting devices running Android 7+. The UI layer is written using [Jetpack Compose](https://developer.android.com/jetpack/compose), and the navigation is managed using [Appyx](https://github.com/bumble-tech/appyx).
 
-[<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80">](https://play.google.com/store/apps/details?id=io.element.android.x)[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/io.element.android.x)
+The official Element X app is available on [Google Play](https://play.google.com/store/apps/details?id=io.element.android.x) and [F-Droid](https://f-droid.org/packages/io.element.android.x).
 
 ## Table of contents
 
@@ -29,7 +29,7 @@ Compared to the previous-generation [Element Classic](https://github.com/element
 
 ## Screenshots
 
-Here are some screenshots of the application:
+These screenshots show upstream Element X Android.
 
 <!--
 Commands run before taking the screenshots:

@@ -21,28 +21,20 @@ android {
 
     defaultConfig {
         buildConfigFieldStr(
+            name = "PRODUCTION_APPLICATION_NAME",
+            value = BuildTimeConfig.APPLICATION_NAME,
+        )
+        buildConfigFieldStr(
             name = "URL_POLICY",
-            value = if (isEnterpriseBuild) {
-                BuildTimeConfig.URL_POLICY ?: ""
-            } else {
-                "https://element.io/cookie-policy"
-            },
+            value = BuildTimeConfig.URL_POLICY.orEmpty(),
         )
         buildConfigFieldStr(
             name = "BUG_REPORT_URL",
-            value = if (isEnterpriseBuild) {
-                BuildTimeConfig.BUG_REPORT_URL ?: ""
-            } else {
-                "https://rageshakes.element.io/api/submit"
-            },
+            value = BuildTimeConfig.BUG_REPORT_URL.orEmpty(),
         )
         buildConfigFieldStr(
             name = "BUG_REPORT_APP_NAME",
-            value = if (isEnterpriseBuild) {
-                BuildTimeConfig.BUG_REPORT_APP_NAME ?: ""
-            } else {
-                "element-x-android"
-            },
+            value = BuildTimeConfig.BUG_REPORT_APP_NAME ?: BuildTimeConfig.APPLICATION_ID,
         )
     }
 }
