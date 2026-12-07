@@ -1,0 +1,54 @@
+name: Track stable Element X releases
+
+on:
+  schedule:
+    - cron: '25 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: stable-upstream-integration
+  cancel-in-progress: false
+
+jobs:
+  integrate:
+    if: github.repository == 'FerranAD/element-x-android' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      candidate: ${{ steps.integrate.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare review branch and pull request
+        id: integrate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: bash tools/upstream/integrate.sh
+
+  verify:
+    if: needs.integrate.outputs.candidate != ''
+    needs: integrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.integrate.outputs.candidate }}
+          lfs: true
+          persist-credentials: false
+      - name: Set up Android build
+        uses: ./.github/actions/setup-build
+        with:
+          free-disk-space: 'true'
+      - name: Build F-Droid debug APK and run unit tests
+        run: ./gradlew :app:assembleFdroidDebug :app:testFdroidDebugUnitTest testDebugUnitTest --continue --stacktrace
