@@ -23,3 +23,5 @@ The AAR is written to `sdk/sdk-android/build/outputs/aar/sdk-android-release.aar
 For an emulator smoke test, build just the emulator's ABI and copy the resulting AAR to `libraries/rustsdk/matrix-rust-sdk.aar` in the Element X checkout. This activates the existing local SDK override for debug builds. Add `-PusePatchedFavouriteOrder=true` to the Android Gradle command to compile the room-info mapper against the patched binding. Keep this file local. A single-ABI AAR is only suitable for a matching device or emulator. [Element X development setup](../../docs/_developer_onboarding.md#rust-sdk)
 
 On NixOS, provision the Android tools with `androidenv.composeAndroidPackages` using platform `34`, Build Tools `34.0.0`, and NDK `29.0.14206865`. Set `ANDROID_HOME` to the composition's `libexec/android-sdk` directory and `ANDROID_NDK_HOME` to its `ndk/29.0.14206865` directory. This uses tools adapted for the NixOS dynamic loader.
+
+For a release build, use the four-ABI AAR and pass `-PusePatchedFavouriteOrderForRelease=true`. Gradle checks the archive before compiling the release variant. This option also enables the patched binding for debug tests.

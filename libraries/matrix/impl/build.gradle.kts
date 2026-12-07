@@ -15,10 +15,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val usePatchedFavouriteOrder = providers.gradleProperty("usePatchedFavouriteOrder").orNull == "true"
+val usePatchedReleaseSdk = providers.gradleProperty("usePatchedFavouriteOrderForRelease").orNull == "true"
+val usePatchedDebugSdk = usePatchedReleaseSdk || providers.gradleProperty("usePatchedFavouriteOrder").orNull == "true"
 val localRustSdk = rootDir.resolve("libraries/rustsdk/matrix-rust-sdk.aar")
-check(!usePatchedFavouriteOrder || localRustSdk.isFile) {
-    "usePatchedFavouriteOrder requires the patched Matrix SDK at libraries/rustsdk/matrix-rust-sdk.aar"
+check(!usePatchedDebugSdk || localRustSdk.isFile) {
+    "Patched favourite order requires the Matrix SDK at libraries/rustsdk/matrix-rust-sdk.aar"
 }
 
 android {
@@ -27,10 +28,19 @@ android {
 
 extensions.configure<LibraryExtension> {
     sourceSets.named("debug") {
-        kotlin.directories.add(if (usePatchedFavouriteOrder) "src/patchedRustSdk/kotlin" else "src/upstreamRustSdk/kotlin")
+        kotlin.directories.add(if (usePatchedDebugSdk) "src/patchedRustSdk/kotlin" else "src/upstreamRustSdk/kotlin")
     }
     sourceSets.named("release") {
-        kotlin.directories.add("src/upstreamRustSdk/kotlin")
+        kotlin.directories.add(if (usePatchedReleaseSdk) "src/patchedRustSdk/kotlin" else "src/upstreamRustSdk/kotlin")
+    }
+}
+
+if (usePatchedReleaseSdk) {
+    val verifyPatchedRustSdk = tasks.register<Exec>("verifyPatchedRustSdk") {
+        commandLine(rootDir.resolve("patches/matrix-rust-sdk/verify-aar.sh"), localRustSdk)
+    }
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+        dependsOn(verifyPatchedRustSdk)
     }
 }
 
@@ -42,7 +52,11 @@ val elementCallVersion: String = providers.gradleProperty("elementCallLocalVersi
     .getOrElse(libs.versions.element.call.get())
 
 dependencies {
-    releaseImplementation(libs.matrix.sdk)
+    if (usePatchedReleaseSdk) {
+        releaseImplementation(projects.libraries.rustsdk)
+    } else {
+        releaseImplementation(libs.matrix.sdk)
+    }
     if (localRustSdk.isFile) {
         println("\nNote: Using local binary of the Rust SDK.\n")
         debugImplementation(projects.libraries.rustsdk)
