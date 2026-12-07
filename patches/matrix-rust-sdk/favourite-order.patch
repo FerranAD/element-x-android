@@ -1,5 +1,5 @@
 diff --git a/bindings/matrix-sdk-ffi/src/room/room_info.rs b/bindings/matrix-sdk-ffi/src/room/room_info.rs
-index dfe1bbf..f4fa1f5 100644
+index dfe1bbf..1f502c0 100644
 --- a/bindings/matrix-sdk-ffi/src/room/room_info.rs
 +++ b/bindings/matrix-sdk-ffi/src/room/room_info.rs
 @@ -15,6 +15,7 @@
@@ -10,16 +10,17 @@ index dfe1bbf..f4fa1f5 100644
  use tracing::warn;
 
  use crate::{
-@@ -74,6 +75,8 @@ pub struct RoomInfo {
+@@ -74,6 +75,9 @@ pub struct RoomInfo {
      /// If present, it means the room has been archived/upgraded.
      successor_room: Option<SuccessorRoom>,
      is_favourite: bool,
 +    /// The optional Matrix order of the favourite tag, read from local account data.
++    #[uniffi(default = None)]
 +    favourite_order: Option<f64>,
      is_low_priority: bool,
      canonical_alias: Option<String>,
      alternative_aliases: Vec<String>,
-@@ -147,6 +150,19 @@ impl RoomInfo {
+@@ -147,6 +151,19 @@ impl RoomInfo {
              .ok()
              .map(|p| RoomPowerLevels::new(p, room.own_user_id().to_owned()));
 
@@ -39,7 +40,7 @@ index dfe1bbf..f4fa1f5 100644
          Ok(Self {
              id: room.room_id().to_string(),
              encryption_state: room.encryption_state(),
-@@ -162,7 +178,8 @@ impl RoomInfo {
+@@ -162,7 +179,8 @@ impl RoomInfo {
              is_public: room.is_public(),
              is_space: room.is_space(),
              successor_room: room.successor_room().map(Into::into),

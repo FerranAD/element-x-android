@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.LibraryExtension
 import extension.setupDependencyInjection
 import extension.testCommonDependencies
 
@@ -14,8 +15,23 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val usePatchedFavouriteOrder = providers.gradleProperty("usePatchedFavouriteOrder").orNull == "true"
+val localRustSdk = rootDir.resolve("libraries/rustsdk/matrix-rust-sdk.aar")
+check(!usePatchedFavouriteOrder || localRustSdk.isFile) {
+    "usePatchedFavouriteOrder requires the patched Matrix SDK at libraries/rustsdk/matrix-rust-sdk.aar"
+}
+
 android {
     namespace = "io.element.android.libraries.matrix.impl"
+}
+
+extensions.configure<LibraryExtension> {
+    sourceSets.named("debug") {
+        kotlin.directories.add(if (usePatchedFavouriteOrder) "src/patchedRustSdk/kotlin" else "src/upstreamRustSdk/kotlin")
+    }
+    sourceSets.named("release") {
+        kotlin.directories.add("src/upstreamRustSdk/kotlin")
+    }
 }
 
 setupDependencyInjection()
@@ -27,7 +43,7 @@ val elementCallVersion: String = providers.gradleProperty("elementCallLocalVersi
 
 dependencies {
     releaseImplementation(libs.matrix.sdk)
-    if (file("${rootDir.path}/libraries/rustsdk/matrix-rust-sdk.aar").exists()) {
+    if (localRustSdk.isFile) {
         println("\nNote: Using local binary of the Rust SDK.\n")
         debugImplementation(projects.libraries.rustsdk)
     } else {

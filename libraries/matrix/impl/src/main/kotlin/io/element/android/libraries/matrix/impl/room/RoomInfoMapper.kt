@@ -55,6 +55,7 @@ class RoomInfoMapper {
             joinRule = it.joinRule?.map(),
             isSpace = it.isSpace,
             isFavorite = it.isFavourite,
+            favouriteOrder = it.readFavouriteOrder(),
             canonicalAlias = it.canonicalAlias?.let(::RoomAlias),
             alternativeAliases = it.alternativeAliases.map(::RoomAlias).toImmutableList(),
             currentUserMembership = it.membership.map(),
