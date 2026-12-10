@@ -3,6 +3,14 @@ name: Publish Element X Enhanced
 on:
   push:
     tags: ['enhanced-v*']
+    branches: [develop]
+    paths:
+      - '.github/workflows/fork-release.yml'
+      - '.github/workflows/patched-matrix-sdk.yml'
+      - '.github/actions/setup-build/**'
+      - 'patches/matrix-rust-sdk/**'
+      - 'tools/release/verify-fork-apk.sh'
+      - 'plugins/src/main/kotlin/Versions.kt'
   workflow_dispatch:
     inputs:
       tag:
@@ -45,14 +53,17 @@ jobs:
             echo "Dispatch from develop to publish a stable release." >&2
             exit 1
           fi
-          [[ $RELEASE_TAG =~ ^enhanced-v([0-9]{2})\.(0[1-9]|1[0-2])\.(0|[1-9][0-9]?)$ ]]
-          year=${BASH_REMATCH[1]}
-          month=${BASH_REMATCH[2]}
-          patch=${BASH_REMATCH[3]}
           versions=plugins/src/main/kotlin/Versions.kt
           source_year=$(sed -nE 's/^private const val versionYear = ([0-9]+)$/\1/p' "$versions")
           source_month=$(sed -nE 's/^private const val versionMonth = ([0-9]+)$/\1/p' "$versions")
           source_patch=$(sed -nE 's/^private const val versionReleaseNumber = ([0-9]+)$/\1/p' "$versions")
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/develop ]]; then
+            printf -v RELEASE_TAG 'enhanced-v%02d.%02d.%d' "$source_year" "$source_month" "$source_patch"
+          fi
+          [[ $RELEASE_TAG =~ ^enhanced-v([0-9]{2})\.(0[1-9]|1[0-2])\.(0|[1-9][0-9]?)$ ]]
+          year=${BASH_REMATCH[1]}
+          month=${BASH_REMATCH[2]}
+          patch=${BASH_REMATCH[3]}
           if [[ -z "$source_year" || -z "$source_month" || -z "$source_patch" ]] ||
             (( 10#$year != source_year || 10#$month != source_month || patch != source_patch )); then
             echo "The release tag must match the version in Versions.kt." >&2
@@ -100,7 +111,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'push' || inputs.publish
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.publish)
     needs: [source, build]
     runs-on: ubuntu-24.04
     environment: fork-release

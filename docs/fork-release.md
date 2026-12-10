@@ -17,3 +17,5 @@ Stable release tags use `enhanced-vYY.MM.patch` and must match the Android versi
 To release reviewed source on `develop`, dispatch **Publish Element X Enhanced** from that branch with the matching tag and **Sign and publish** selected, or push the matching tag on the reviewed commit. The workflow verifies the signed APK and publishes it as `element-x-enhanced-universal.apk` alongside its checksum, signing fingerprint and upstream baseline.
 
 Leave **Sign and publish** unchecked to run the hosted build and tests without entering the signing environment or creating a release.
+
+Changes to the release pipeline, patched SDK, or Android version on `develop` also run the build and tests without signing or publishing.
