@@ -1,0 +1,17 @@
+# Fork releases
+
+The [fork release workflow](../.github/workflows/fork-release.yml) builds and tests the universal F-Droid APK with the patched Matrix SDK. Signing and publication use the `fork-release` GitHub Actions environment. Configure it with required reviewers and restrict deployment to `develop` and `enhanced-v*` tags. Restrict creation and updates of these tags to release maintainers. Keep the signing secrets scoped to that environment.
+
+Generate the dedicated key on a trusted machine. The following command prompts for the keystore password. Keep encrypted backups of the keystore and retain the password separately. Losing the signing key can prevent installed copies from receiving updates.
+
+```sh
+keytool -genkeypair -storetype PKCS12 -keystore element-x-enhanced.p12 \
+  -alias element-x-enhanced -keyalg RSA -keysize 3072 -validity 10000
+keytool -list -v -keystore element-x-enhanced.p12 -alias element-x-enhanced
+```
+
+Set `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_PASSWORD`, and `RELEASE_KEY_ALIAS` as environment secrets. With PKCS12, use the same password for the store and key. Set the public environment variable `RELEASE_CERT_SHA256` to the certificate fingerprint shown by `keytool`, with colons removed. Keep the keystore and credentials out of Git and build logs.
+
+Stable release tags use `enhanced-vYY.MM.patch` and must match the Android version in `plugins/src/main/kotlin/Versions.kt`. Increment the Android patch version for a fork-only release. The upstream baseline is recorded independently in `tools/upstream/baseline.env`. Keep release versions above the highest published fork version even when integrating a lower upstream version. Nightly builds use their existing separate application ID and channel.
+
+To release reviewed source on `develop`, dispatch **Publish Element X Enhanced** from that branch with the matching tag, or push the matching tag on the reviewed commit. The workflow verifies the signed APK and publishes it as `element-x-enhanced-universal.apk` alongside its checksum, signing fingerprint and upstream baseline.

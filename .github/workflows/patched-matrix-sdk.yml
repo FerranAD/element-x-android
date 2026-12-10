@@ -6,6 +6,7 @@ on:
       - '.github/workflows/patched-matrix-sdk.yml'
       - 'patches/matrix-rust-sdk/**'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
