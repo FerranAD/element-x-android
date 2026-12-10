@@ -90,7 +90,7 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
      * You should send the endpoint to your application server and sync for missing notifications.
      */
     override fun onNewEndpoint(context: Context, endpoint: PushEndpoint, instance: String) {
-        Timber.tag(loggerTag.value).w("onNewEndpoint: $endpoint")
+        Timber.tag(loggerTag.value).w("Received a UnifiedPush endpoint")
         coroutineScope.launch {
             val gateway = unifiedPushGatewayResolver.getGateway(endpoint.url)
                 .let { gatewayResult ->
@@ -117,7 +117,7 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
      * Called when the registration is not possible, eg. no network.
      */
     override fun onRegistrationFailed(context: Context, reason: FailedReason, instance: String) {
-        Timber.tag(loggerTag.value).e("onRegistrationFailed for $instance, reason: $reason")
+        Timber.tag(loggerTag.value).e("UnifiedPush registration failed: $reason")
         coroutineScope.launch {
             endpointRegistrationHandler.registrationDone(
                 RegistrationResult(
@@ -132,7 +132,7 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
      * Called when this application is unregistered from receiving push messages.
      */
     override fun onUnregistered(context: Context, instance: String) {
-        Timber.tag(loggerTag.value).w("onUnregistered $instance")
+        Timber.tag(loggerTag.value).w("UnifiedPush distributor unregistered")
         coroutineScope.launch {
             removedGatewayHandler.handle(instance)
         }

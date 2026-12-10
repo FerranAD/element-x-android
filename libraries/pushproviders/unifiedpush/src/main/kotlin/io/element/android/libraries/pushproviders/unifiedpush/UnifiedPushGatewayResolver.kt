@@ -40,7 +40,7 @@ class DefaultUnifiedPushGatewayResolver(
 ) : UnifiedPushGatewayResolver {
     override suspend fun getGateway(endpoint: String): UnifiedPushGatewayResolverResult {
         val url = tryOrNull(
-            onException = { Timber.tag(loggerTag.value).d(it, "Cannot parse endpoint as an URL") }
+            onException = { Timber.tag(loggerTag.value).d("Cannot parse the UnifiedPush endpoint URL") }
         ) {
             // URI(...).toURL() is not a drop-in replacement: URI parsing is stricter than URL parsing.
             @Suppress("DEPRECATION") URL(endpoint)
