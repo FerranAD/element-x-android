@@ -13,6 +13,8 @@ Element X Android v26.11.1 at `3a61e4fdcd2d0ec316d33bcaad753837152119e9` is the 
 
 [Identity check details](android-identity.md) · [Room tag fixture](chat-organisation.md) · [SDK provenance and verification](../patches/matrix-rust-sdk/README.md)
 
+The local F-Droid build containing the sticker composer at `e1a4a63458` passed R8, vital release lint, and APK packaging. The universal development APK uses the repository debug certificate. It is non-debuggable and reports application ID `com.github.ferranad.elementx`, version `26.12.0`, and version code `202612000`. All four Matrix SDK binaries match the patched AAR byte for byte, and 16 KiB ZIP alignment passed. Its SHA-256 checksum is `198e56b1f5ab35443428c674194ce4497a40511533f19422066969ec64e90586`.
+
 A disposable signing test re-signed the earlier F-Droid release build and passed signature, certificate, application ID, version, native-library, and 16 KiB ZIP alignment checks for `26.12.0` (`202612000`). The local release verifier rejected the repository debug certificate. It also rejected the development application ID after the APK was signed with a disposable test key. The release workflow now runs the messages unit suite before signing. [Release workflow](../.github/workflows/fork-release.yml)
 
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
