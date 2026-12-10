@@ -51,6 +51,7 @@ class DefaultSessionPreferencesStore(
     private val collapseLowPriorityByDefault = booleanPreferencesKey("collapseLowPriorityByDefault")
     private val showLowPriorityUnreadCount = booleanPreferencesKey("showLowPriorityUnreadCount")
     private val lowPriorityRoomsExpanded = booleanPreferencesKey("lowPriorityRoomsExpanded")
+    private val recentStickerUrls = stringPreferencesKey("recentStickerUrls")
     private val compressMediaPreset = stringPreferencesKey("compressMediaPreset")
 
     private val dataStoreFile = storeFile(context, sessionId)
@@ -130,6 +131,24 @@ class DefaultSessionPreferencesStore(
             prefs.remove(lowPriorityRoomsExpanded)
             prefs.remove(showLowPriorityUnreadCount)
         }
+    }
+
+    override fun recentStickerUrls(): Flow<List<String>> = store.data.map { preferences ->
+        preferences[recentStickerUrls]?.lines().orEmpty()
+    }
+
+    override suspend fun recordRecentSticker(url: String) {
+        if (url.length > 1024 || url.any { it == '\n' || it == '\r' }) return
+        store.edit { preferences ->
+            val previous = preferences[recentStickerUrls]?.lines().orEmpty()
+            preferences[recentStickerUrls] = (listOf(url) + previous.filterNot { it == url })
+                .take(24)
+                .joinToString("\n")
+        }
+    }
+
+    override suspend fun clearRecentStickers() {
+        store.edit { it.remove(recentStickerUrls) }
     }
 
     override suspend fun clear() {

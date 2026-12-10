@@ -14,6 +14,8 @@ Keep personal sticker imports local by default. Publishing a room pack requires 
 
 The composer’s Stickers tab currently browses and sends existing packs in unencrypted conversations. It uses the SDK send queue and reuses the Matrix media URI. Pack management and private image sending are still pending. The pinned Kotlin binding exposes usage flags for whole packs only. Per-image usage filtering for packs that mix emoticons and stickers needs SDK support.
 
+The picker remembers up to 24 recently sent shared stickers per account on the device. It stores media references and resolves them against the packs available in the current room. Use **Clear** in the **Recent stickers** section to clear that account’s local history.
+
 ## Local smoke test
 
 Run `python3 tools/matrix/smoke-room-tags.py --stickers` with `synapse_homeserver` on PATH. The fixture creates a disposable unencrypted room, uploads a PNG, publishes a room pack, and verifies that a second Matrix device reads the pack, downloads the original bytes, and receives an `m.sticker` event.

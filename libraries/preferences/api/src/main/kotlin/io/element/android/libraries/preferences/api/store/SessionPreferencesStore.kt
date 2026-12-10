@@ -104,6 +104,11 @@ interface SessionPreferencesStore {
     /** Restores the room list display defaults for this session. */
     suspend fun resetRoomOrganisation()
 
+    /** Recently queued shared sticker media URLs, most recent first. */
+    fun recentStickerUrls(): Flow<List<String>>
+    suspend fun recordRecentSticker(url: String)
+    suspend fun clearRecentStickers()
+
     /** Erases every preference of this session, so they all fall back to their defaults. */
     suspend fun clear()
 }

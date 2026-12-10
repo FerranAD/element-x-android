@@ -744,8 +744,12 @@ class MessageComposerPresenterTest : RobolectricTest() {
             val loaded = consumeItemsUntilPredicate { it.stickerPacks.isSuccess() }.last()
             assertThat(loaded.stickerPacks).isEqualTo(AsyncAction.Success(listOf(pack)))
             loaded.eventSink(MessageComposerEvent.SendSticker(sticker))
-            consumeItemsUntilPredicate { it.emojiPickerState == ComposerEmojiPickerState.Hidden && !it.isSendingSticker }
+            val closed = consumeItemsUntilPredicate { it.emojiPickerState == ComposerEmojiPickerState.Hidden && !it.isSendingSticker }.last()
             assertThat(sent).containsExactly(sticker)
+            closed.eventSink(MessageComposerEvent.OpenEmojiPicker)
+            val reopened = consumeItemsUntilPredicate { it.recentStickerUrls == listOf(sticker.url) }.last()
+            reopened.eventSink(MessageComposerEvent.ClearRecentStickers)
+            consumeItemsUntilPredicate { it.recentStickerUrls.isEmpty() }
             cancelAndIgnoreRemainingEvents()
         }
     }

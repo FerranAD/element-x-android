@@ -11,17 +11,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -68,6 +71,10 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
             if (packs.data.isEmpty()) {
                 Text(stringResource(R.string.screen_room_sticker_packs_empty))
             } else {
+                val recentStickers = remember(packs.data, state.recentStickerUrls) {
+                    val available = packs.data.asSequence().flatMap { it.stickers.asSequence() }.associateBy { it.url }
+                    state.recentStickerUrls.mapNotNull(available::get)
+                }
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(64.dp),
                     contentPadding = PaddingValues(8.dp),
@@ -75,6 +82,17 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
+                    if (recentStickers.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(stringResource(R.string.screen_room_recent_stickers))
+                                TextButton(onClick = { state.eventSink(MessageComposerEvent.ClearRecentStickers) }) {
+                                    Text(stringResource(CommonStrings.action_clear))
+                                }
+                            }
+                        }
+                        stickerItems(recentStickers, state)
+                    }
                     packs.data.forEach { pack ->
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column {
@@ -85,23 +103,27 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                                 pack.attribution?.let { Text(it, style = ElementTheme.typography.fontBodySmRegular) }
                             }
                         }
-                        items(pack.stickers) { sticker ->
-                            AsyncImage(
-                                model = MediaRequestData(MediaSource(sticker.url), MediaRequestData.Kind.Content),
-                                contentDescription = sticker.body.ifBlank { sticker.shortcode },
-                                modifier = Modifier
-                                    .aspectRatio(1f)
-                                    .clickable(enabled = !state.isSendingSticker) {
-                                        state.eventSink(MessageComposerEvent.SendSticker(sticker))
-                                    }
-                                    .padding(4.dp),
-                            )
-                        }
+                        stickerItems(pack.stickers, state)
                     }
                 }
             }
         }
         is AsyncAction.Confirming -> Unit
+    }
+}
+
+private fun LazyGridScope.stickerItems(stickers: List<PackSticker>, state: MessageComposerState) {
+    items(stickers) { sticker ->
+        AsyncImage(
+            model = MediaRequestData(MediaSource(sticker.url), MediaRequestData.Kind.Content),
+            contentDescription = sticker.body.ifBlank { sticker.shortcode },
+            modifier = Modifier
+                .aspectRatio(1f)
+                .clickable(enabled = !state.isSendingSticker) {
+                    state.eventSink(MessageComposerEvent.SendSticker(sticker))
+                }
+                .padding(4.dp),
+        )
     }
 }
 

@@ -12,6 +12,7 @@ import io.element.android.libraries.preferences.api.store.SessionPreferencesStor
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 class InMemorySessionPreferencesStore(
     isSharePresenceEnabled: Boolean = true,
@@ -36,6 +37,7 @@ class InMemorySessionPreferencesStore(
     private val collapseLowPriorityByDefault = MutableStateFlow(true)
     private val showLowPriorityUnreadCount = MutableStateFlow(true)
     private val lowPriorityRoomsExpanded = MutableStateFlow(false)
+    private val recentStickerUrls = MutableStateFlow(emptyList<String>())
     var clearCallCount = 0
         private set
 
@@ -127,7 +129,19 @@ class InMemorySessionPreferencesStore(
         setShowLowPriorityUnreadCount(true)
     }
 
+    override fun recentStickerUrls(): Flow<List<String>> = recentStickerUrls
+
+    override suspend fun recordRecentSticker(url: String) {
+        if (url.length > 1024 || url.any { it == '\n' || it == '\r' }) return
+        recentStickerUrls.update { (listOf(url) + it.filterNot { previous -> previous == url }).take(24) }
+    }
+
+    override suspend fun clearRecentStickers() {
+        recentStickerUrls.value = emptyList()
+    }
+
     override suspend fun clear() {
+        clearRecentStickers()
         resetRoomOrganisation()
         clearCallCount++
         isSendPublicReadReceiptsEnabled.tryEmit(true)

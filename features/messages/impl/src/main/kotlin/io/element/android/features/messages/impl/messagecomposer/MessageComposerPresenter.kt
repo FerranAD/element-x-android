@@ -233,6 +233,11 @@ class MessageComposerPresenter(
 
         var stickerPacks by remember(showEmojiPicker) { mutableStateOf<AsyncAction<List<StickerPack>>>(AsyncAction.Uninitialized) }
         var isSendingSticker by remember { mutableStateOf(false) }
+        val recentStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted == false) {
+            remember { sessionPreferencesStore.recentStickerUrls() }.collectAsState(initial = emptyList()).value
+        } else {
+            emptyList()
+        }
 
         val sendTypingNotifications by remember {
             sessionPreferencesStore.isSendTypingNotificationsEnabled()
@@ -329,6 +334,9 @@ class MessageComposerPresenter(
                 MessageComposerEvent.DismissAttachmentMenu -> showAttachmentSourcePicker = false
                 MessageComposerEvent.OpenEmojiPicker -> showEmojiPicker = true
                 MessageComposerEvent.DismissEmojiPicker -> showEmojiPicker = false
+                MessageComposerEvent.ClearRecentStickers -> localCoroutineScope.launch {
+                    runCatchingExceptions { sessionPreferencesStore.clearRecentStickers() }
+                }
                 MessageComposerEvent.LoadStickerPacks -> {
                     if (showEmojiPicker && roomInfo.isEncrypted == false && !stickerPacks.isLoading()) {
                         stickerPacks = AsyncAction.Loading
@@ -347,7 +355,10 @@ class MessageComposerPresenter(
                             try {
                                 timelineController.invokeOnCurrentTimeline {
                                     sendSticker(event.sticker.body, event.sticker.url, event.sticker.info)
-                                        .onSuccess { showEmojiPicker = false }
+                                        .onSuccess {
+                                            showEmojiPicker = false
+                                            runCatchingExceptions { sessionPreferencesStore.recordRecentSticker(event.sticker.url) }
+                                        }
                                         .onFailure { snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_sticker_send_failed)) }
                                 }
                             } finally {
@@ -499,6 +510,7 @@ class MessageComposerPresenter(
             stickerPacks = stickerPacks,
             canSendPackStickers = roomInfo.isEncrypted == false,
             isSendingSticker = isSendingSticker,
+            recentStickerUrls = recentStickerUrls,
         )
     }
 

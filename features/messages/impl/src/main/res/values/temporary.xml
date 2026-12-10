@@ -7,4 +7,5 @@
     <string name="screen_room_sticker_pack_unnamed">Sticker pack</string>
     <string name="screen_room_stickers_require_unencrypted_room">Shared pack stickers can only be sent in unencrypted conversations.</string>
     <string name="screen_room_sticker_send_failed">Couldn’t send sticker</string>
+    <string name="screen_room_recent_stickers">Recent stickers</string>
 </resources>
