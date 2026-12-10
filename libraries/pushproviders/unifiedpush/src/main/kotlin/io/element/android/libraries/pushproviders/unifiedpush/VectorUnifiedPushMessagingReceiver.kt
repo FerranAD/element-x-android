@@ -67,14 +67,14 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
             if (pushData == null) {
                 Timber.tag(loggerTag.value).w("Invalid data received from UnifiedPush")
                 pushHandler.handleInvalid(
-                    providerInfo = "${UnifiedPushConfig.NAME} - $instance",
-                    data = String(message.content),
+                    providerInfo = UnifiedPushConfig.NAME,
+                    data = "UnifiedPush payload size: ${message.content.size} bytes",
                 )
                 fetchPushForegroundServiceManager.stop()
             } else {
                 val handled = pushHandler.handle(
                     pushData = pushData,
-                    providerInfo = "${UnifiedPushConfig.NAME} - $instance",
+                    providerInfo = UnifiedPushConfig.NAME,
                 )
 
                 // If we failed to handle the push, we should stop the foreground service early to avoid keeping the device awake for too long.

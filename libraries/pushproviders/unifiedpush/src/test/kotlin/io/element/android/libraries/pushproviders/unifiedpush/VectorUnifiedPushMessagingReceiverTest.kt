@@ -154,7 +154,7 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
     }
 
     @Test
-    fun `onMessage invalid invokes the push handler invalid method`() = runTest {
+    fun `onMessage invalid reports metadata without credentials or payload`() = runTest {
         val context = InstrumentationRegistry.getInstrumentation().context
         val handleInvalidResult = lambdaRecorder<String, String, Unit> { _, _ -> }
         val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
@@ -162,9 +162,13 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
                 handleInvalidResult = handleInvalidResult,
             ),
         )
-        vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage(""), A_SECRET)
+        val invalidPayload = "private content"
+        vectorUnifiedPushMessagingReceiver.onMessage(context, aPushMessage(invalidPayload), A_SECRET)
         advanceUntilIdle()
-        handleInvalidResult.assertions().isCalledOnce()
+        handleInvalidResult.assertions().isCalledOnce().with(
+            value(UnifiedPushConfig.NAME),
+            value("UnifiedPush payload size: ${invalidPayload.encodeToByteArray().size} bytes"),
+        )
     }
 
     @Test
