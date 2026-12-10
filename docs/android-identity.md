@@ -33,3 +33,5 @@ Eleven targeted service tests passed. They covered OAuth configuration, UnifiedP
 The hosted Google Play release APK and bundle built successfully. The packaged manifest snapshot reflects the new package, launcher label and icon, and removal of the Firebase receiver permission. [Hosted build](https://github.com/FerranAD/element-x-android/actions/runs/47898527485/job/146907510803)
 
 The identity pull request also passed the hosted debug, nightly, and release build jobs, along with unit and screenshot tests. [APK builds](https://github.com/FerranAD/element-x-android/actions/runs/47908114121) · [Test run](https://github.com/FerranAD/element-x-android/actions/runs/47908113855)
+
+The Android lint job lost communication with its hosted runner. Its check annotation reports a runner failure without a lint result. [Android lint job](https://github.com/FerranAD/element-x-android/actions/runs/47908113824/job/146937973595)
