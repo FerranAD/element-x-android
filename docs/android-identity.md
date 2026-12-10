@@ -47,3 +47,5 @@ A loopback ntfy 2.38.4 instance advertised a UnifiedPush Matrix gateway and acce
 The ntfy distributor installed on an API 36 emulator, and Android listed its UnifiedPush registration receiver. A disposable Synapse instance with a test pusher also relayed an actual room message to local ntfy using the fork's application ID. The fixture registered the pusher through the Matrix API. The fork's own registration and background delivery on Android remain unverified.
 
 The local network-enabled `./gradlew :app:lintFdroidDebug` run completed successfully.
+
+The F-Droid debug app signed in on API 36, selected ntfy as its UnifiedPush distributor, and registered a pusher against the local Matrix gateway. Synapse recorded the inherited Matrix pusher application ID, `im.vector.app.android`, for this build. The app's notification diagnostic displayed a local test notification and recognised the gateway. Its push loopback timed out. The topic registered by the app held three Matrix event pushes, but sending a room message while the app was backgrounded showed no Android notification.
