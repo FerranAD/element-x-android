@@ -14,4 +14,6 @@ Set `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_PASSWORD`,
 
 Stable release tags use `enhanced-vYY.MM.patch` and must match the Android version in `plugins/src/main/kotlin/Versions.kt`. Increment the Android patch version for a fork-only release. The upstream baseline is recorded independently in `tools/upstream/baseline.env`. Keep release versions above the highest published fork version even when integrating a lower upstream version. Nightly builds use their existing separate application ID and channel.
 
-To release reviewed source on `develop`, dispatch **Publish Element X Enhanced** from that branch with the matching tag, or push the matching tag on the reviewed commit. The workflow verifies the signed APK and publishes it as `element-x-enhanced-universal.apk` alongside its checksum, signing fingerprint and upstream baseline.
+To release reviewed source on `develop`, dispatch **Publish Element X Enhanced** from that branch with the matching tag and **Sign and publish** selected, or push the matching tag on the reviewed commit. The workflow verifies the signed APK and publishes it as `element-x-enhanced-universal.apk` alongside its checksum, signing fingerprint and upstream baseline.
+
+Leave **Sign and publish** unchecked to run the hosted build and tests without entering the signing environment or creating a release.

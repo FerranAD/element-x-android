@@ -10,10 +10,19 @@ Compared to the previous-generation [Element Classic](https://github.com/element
 
 The official Element X app is available on [Google Play](https://play.google.com/store/apps/details?id=io.element.android.x) and [F-Droid](https://f-droid.org/packages/io.element.android.x).
 
+## Install with Obtainium
+
+Once a stable APK is published, open [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.github.ferranad.elementx%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FFerranAD%2Felement-x-android%22%2C%22author%22%3A%22FerranAD%22%2C%22name%22%3A%22Element%20X%20Enhanced%22%2C%22additionalSettings%22%3A%7B%22includePrereleases%22%3Afalse%2C%22includeDrafts%22%3Afalse%2C%22filterReleaseTitlesByRegEx%22%3A%22%5EElement%20X%20Enhanced%20%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%2B%24%22%2C%22apkFilterRegEx%22%3A%22%5Eelement-x-enhanced-universal%5C%5C.apk%24%22%2C%22versionExtractionRegEx%22%3A%22%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%2B%24%22%7D%7D) on Android and confirm the import. The [import configuration](docs/obtainium.json) tracks stable releases for `com.github.ferranad.elementx` and selects the universal APK.
+
+To add it manually, open Obtainium’s **Add App** screen and enter `https://github.com/FerranAD/element-x-android`. Leave prereleases and drafts disabled. Filter release titles with `^Element X Enhanced [0-9]{2}\.[0-9]{2}\.[0-9]+$`, filter APKs with `^element-x-enhanced-universal\.apk$`, and set **Trim version string with RegEx** to `[0-9]{2}\.[0-9]{2}\.[0-9]+$`.
+
+Compare the signing certificate SHA-256 shown in Obtainium with the trusted fingerprint in `signing-certificate-sha256.txt` on the release page before installing. Enable background update checks in Obtainium’s settings if you want automatic alerts. [Obtainium documentation](https://wiki.obtainium.imranr.dev/app_tracking/)
+
 ## Table of contents
 
 <!--- TOC -->
 
+* [Install with Obtainium](#install-with-obtainium)
 * [Screenshots](#screenshots)
 * [Translations](#translations)
 * [Rust SDK](#rust-sdk)
