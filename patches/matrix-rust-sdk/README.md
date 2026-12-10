@@ -8,6 +8,8 @@ The [patched SDK workflow](../../.github/workflows/patched-matrix-sdk.yml) build
 
 The [first successful hosted build](https://github.com/FerranAD/element-x-android/actions/runs/47913377800) compiled and packaged all four ABIs. The downloaded AAR passed `verify-aar.sh` locally and had SHA-256 `b5db6ab831e2b22fcdd45d8623d78cb7dfc392199af8b5824735c80d8eb32ebf`.
 
+The local universal F-Droid debug APK passed signature verification. Its four Matrix SDK native libraries matched the verified AAR byte for byte.
+
 ## Build the Android binding locally
 
 Use the Kotlin SDK checkout at the release commit listed above. Its build uses JDK 17, Android platform 34, and Android NDK `29.0.14206865`. Install Rust 1.96.1, `cargo-ndk` 4.1.2 and `protoc`, and set `ANDROID_NDK_HOME` to the NDK directory. From the Kotlin SDK checkout, run the upstream build scripts against the patched Rust checkout.
