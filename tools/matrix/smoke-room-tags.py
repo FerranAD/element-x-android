@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 import argparse
+import base64
 import json
 from pathlib import Path
 import secrets
@@ -17,6 +18,7 @@ from urllib.request import Request, urlopen
 
 parser = argparse.ArgumentParser(description='Verify Matrix room tags against disposable local Synapse.')
 parser.add_argument('--android', metavar='ADB_SERIAL', help='Keep the fixture running for Android UI verification.')
+parser.add_argument('--stickers', action='store_true', help='Seed a shared Matrix sticker pack for smoke testing.')
 parser.add_argument('--port', type=int, default=18008, help='Loopback port for the disposable homeserver.')
 options = parser.parse_args()
 if not 1 <= options.port <= 65535:
@@ -46,6 +48,43 @@ def request(method, path, body=None, token=None):
     data = None if body is None else json.dumps(body).encode()
     with urlopen(Request(base + path, data=data, headers=headers, method=method), timeout=12) as result:
         return json.load(result)
+
+def seed_sticker_pack(room_path, token):
+    image = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKUlEQVR4nO3NQQkAAAgEsGtlR0OLKXwIg/2X6jkVgUAgEAgEAoFA8CVYKzn8W+dAUMcAAAAASUVORK5CYII='
+    )
+    upload = Request(
+        f'{homeserver_url}/_matrix/media/v3/upload',
+        data=image,
+        headers={'Authorization': f'Bearer {token}', 'Content-Type': 'image/png'},
+        method='POST',
+    )
+    with urlopen(upload, timeout=12) as result:
+        uri = json.load(result)['content_uri']
+    sticker = {'body': 'Smoke sticker', 'url': uri, 'info': {'mimetype': 'image/png', 'w': 32, 'h': 32, 'size': len(image)}}
+    pack = {'pack': {'display_name': 'Smoke pack', 'usage': ['sticker']}, 'images': {'smoke': sticker}}
+    state_path = f'{room_path}/state/m.room.image_pack/smoke'
+    request('PUT', state_path, pack, token)
+    return state_path, pack, sticker, image
+
+
+def received_sticker(room, checkpoint, expected, token):
+    for _ in range(10):
+        sync = request('GET', '/v3/sync?' + urlencode({'since': checkpoint, 'timeout': 300}), token=token)
+        events = sync.get('rooms', {}).get('join', {}).get(room, {}).get('timeline', {}).get('events', [])
+        for event in events:
+            if event['type'] != 'm.sticker':
+                continue
+            content = event['content']
+            if (
+                content.get('body') == expected['body']
+                and content.get('url') == expected['url']
+                and all(content.get('info', {}).get(key) == value for key, value in expected['info'].items())
+            ):
+                return True
+        checkpoint = sync['next_batch']
+    return False
+
 
 with tempfile.TemporaryDirectory(dir='/dev/shm', prefix='element-matrix-smoke-') as name:
     root = Path(name)
@@ -110,6 +149,23 @@ trusted_key_servers: []
         request('DELETE', f'{tag_paths[2]}/m.lowpriority', token=writer)
         assert request('GET', tag_paths[2], token=reader)['tags'] == {}
         print('Two-device Synapse smoke passed. Both favourite orders and low priority synced, push rules stayed the same, and low priority was removed.')
+        if options.stickers:
+            sticker_room = request('POST', '/v3/createRoom', {'name': 'Sticker smoke room'}, writer)['room_id']
+            sticker_room_path = f'/v3/rooms/{quote_segment(sticker_room)}'
+            state_path, pack, sticker, image = seed_sticker_pack(sticker_room_path, writer)
+            assert request('GET', state_path, token=reader) == pack
+            server, media_id = sticker['url'].removeprefix('mxc://').split('/', 1)
+            download = Request(
+                f'{base}/v1/media/download/{quote_segment(server)}/{quote_segment(media_id)}',
+                headers={'Authorization': f'Bearer {reader}'},
+            )
+            with urlopen(download, timeout=12) as result:
+                assert result.read() == image
+            checkpoint = request('GET', '/v3/sync?timeout=0', token=reader)['next_batch']
+            if not options.android:
+                request('PUT', f'{sticker_room_path}/send/m.sticker/fixture', sticker, writer)
+                assert received_sticker(sticker_room, checkpoint, sticker, reader)
+                print('Synapse sticker smoke passed. The second device read the image pack, downloaded the original media, and received the sticker event.')
         if options.android:
             request('PUT', f'{tag_paths[2]}/m.lowpriority', {}, writer)
             request('POST', '/v3/createRoom', {'name': 'Normal conversation'}, writer)
@@ -126,6 +182,8 @@ trusted_key_servers: []
             try:
                 print(f'Sign in at {homeserver_url} as room-tags-smoke.')
                 print('Commands: password (focus the password field first), swap, message, exit.')
+                if options.stickers:
+                    print('Open Sticker smoke room and send Smoke sticker from Smoke pack. Enter sticker to verify the event.')
                 orders = [0.1, 0.2]
                 commands = map(str.strip, sys.stdin)
                 for command in iter(lambda: next(commands, 'exit'), 'exit'):
@@ -137,6 +195,11 @@ trusted_key_servers: []
                         )
                         if injected.returncode:
                             print('Could not enter the test password on Android.')
+                    elif command == 'sticker' and options.stickers:
+                        if received_sticker(sticker_room, checkpoint, sticker, reader):
+                            print('Verified the Android sticker event and its media metadata on the second device.')
+                        else:
+                            print('No matching sticker event yet.')
                     elif command == 'swap':
                         orders.reverse()
                         for path, order in zip(tag_paths, orders):

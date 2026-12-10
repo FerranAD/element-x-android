@@ -13,3 +13,9 @@ Image pack state and its media are visible to homeservers, including packs defin
 Keep personal sticker imports local by default. Publishing a room pack requires explicit user action, room permission to send its state event, and a disclosure that the pack and media are visible to homeservers. For a private local sticker in an encrypted conversation, use the encrypted Matrix image upload path until interoperable encrypted sticker attachments can be verified. Label that send action as an image. Keep the original file bytes when supported to preserve animation and transparency.
 
 The composer’s Stickers tab currently browses and sends existing packs in unencrypted conversations. It uses the SDK send queue and reuses the Matrix media URI. Pack management and private image sending are still pending. The pinned Kotlin binding exposes usage flags for whole packs only. Per-image usage filtering for packs that mix emoticons and stickers needs SDK support.
+
+## Local smoke test
+
+Run `python3 tools/matrix/smoke-room-tags.py --stickers` with `synapse_homeserver` on PATH. The fixture creates a disposable unencrypted room, uploads a PNG, publishes a room pack, and verifies that a second Matrix device reads the pack, downloads the original bytes, and receives an `m.sticker` event.
+
+For the Android path, install a current fork APK on a disposable emulator and add `--android emulator-5554`. Sign in to the printed homeserver as `room-tags-smoke`, using the fixture's `password` command with the Android password field focused. Open **Sticker smoke room**, choose **Smoke sticker** in the **Stickers** tab, then enter `sticker` in the fixture terminal to verify the event and media metadata on the second device. Check the timeline image on Android separately.
