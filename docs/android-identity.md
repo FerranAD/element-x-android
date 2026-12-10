@@ -45,3 +45,5 @@ Run `tools/mas/smoke-delegated-auth.sh` on Linux with PostgreSQL, Synapse, MAS, 
 A loopback ntfy 2.38.4 instance advertised a UnifiedPush Matrix gateway and accepted a synthetic Matrix notification. The event reached the subscribed ntfy topic. The ntfy 1.25.2 F-Droid distributor APK passed Android signature verification. Android pusher registration and background notification delivery still require a device test with a Matrix account. [ntfy UnifiedPush configuration](https://docs.ntfy.sh/config/#example-unifiedpush)
 
 The ntfy distributor installed on an API 36 emulator, and Android listed its UnifiedPush registration receiver. A disposable Synapse instance with a test pusher also relayed an actual room message to local ntfy using the fork's application ID. The fixture registered the pusher through the Matrix API. The fork's own registration and background delivery on Android remain unverified.
+
+The local network-enabled `./gradlew :app:lintFdroidDebug` run completed successfully.
