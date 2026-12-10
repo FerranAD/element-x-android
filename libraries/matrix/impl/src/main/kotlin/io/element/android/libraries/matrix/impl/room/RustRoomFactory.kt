@@ -46,6 +46,7 @@ import uniffi.matrix_sdk_base.EncryptionState
 import uniffi.matrix_sdk_ui.TimelineReadReceiptTracking
 import java.util.concurrent.atomic.AtomicBoolean
 import org.matrix.rustcomponents.sdk.RoomListService as InnerRoomListService
+import org.matrix.rustcomponents.sdk.SpaceService as InnerSpaceService
 
 class RustRoomFactory(
     private val sessionId: SessionId,
@@ -57,6 +58,7 @@ class RustRoomFactory(
     private val roomContentForwarder: RoomContentForwarder,
     private val roomListService: RoomListService,
     private val innerRoomListService: InnerRoomListService,
+    private val innerSpaceService: InnerSpaceService,
     private val roomSyncSubscriber: RoomSyncSubscriber,
     private val timelineEventFilterFactory: TimelineEventFilterFactory,
     private val featureFlagService: FeatureFlagService,
@@ -150,6 +152,7 @@ class RustRoomFactory(
                     GetRoomResult.Joined(
                         JoinedRustRoom(
                             baseRoom = getBaseRoom(sdkRoom, roomInfo),
+                            innerSpaceService = innerSpaceService,
                             notificationSettingsService = notificationSettingsService,
                             roomContentForwarder = roomContentForwarder,
                             liveInnerTimeline = timeline,

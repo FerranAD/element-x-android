@@ -278,6 +278,7 @@ class RustMatrixClient(
     private val roomFactory = RustRoomFactory(
         roomListService = roomListService,
         innerRoomListService = innerRoomListService,
+        innerSpaceService = innerSpaceService,
         sessionId = sessionId,
         deviceId = deviceId,
         notificationSettingsService = notificationSettingsService,
