@@ -10,6 +10,8 @@ The [first successful hosted build](https://github.com/FerranAD/element-x-androi
 
 The local universal F-Droid debug APK passed signature verification. Its four Matrix SDK native libraries matched the verified AAR byte for byte.
 
+The local universal F-Droid release build passed R8 and release lint. Its four Matrix SDK libraries also matched the hosted AAR. The build used the repository's Android debug certificate for local verification. The APK SHA-256 was `c6f3a10d6b757733af7ed83fa6174681574da6184cfb36b1bf2e593778e392af`.
+
 ## Build the Android binding locally
 
 Use the Kotlin SDK checkout at the release commit listed above. Its build uses JDK 17, Android platform 34, and Android NDK `29.0.14206865`. Install Rust 1.96.1, `cargo-ndk` 4.1.2 and `protoc`, and set `ANDROID_NDK_HOME` to the NDK directory. From the Kotlin SDK checkout, run the upstream build scripts against the patched Rust checkout.
