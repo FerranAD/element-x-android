@@ -9,6 +9,7 @@ package io.element.android.features.messages.impl.messagecomposer
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,21 +17,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.element.android.features.messages.impl.R
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
+import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.emoji.api.picker.EmojiPickerRenderer
 import io.element.android.libraries.emoji.api.picker.NoOpEmojiPickerRenderer
 import kotlinx.collections.immutable.persistentSetOf
@@ -93,23 +100,45 @@ internal fun ComposerEmojiPicker(
     BackHandler {
         state.eventSink(MessageComposerEvent.DismissEmojiPicker)
     }
-    Box(
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val tabStateHolder = rememberSaveableStateHolder()
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .height(height),
-        contentAlignment = Alignment.Center,
     ) {
-        when (sheetState) {
-            is ComposerEmojiPickerState.Shown -> emojiPickerRenderer.Render(
-                state = sheetState.state,
-                onSelectEmoji = { emoji -> state.eventSink(MessageComposerEvent.InsertEmoji(emoji.unicode)) },
-                selectedEmojis = persistentSetOf(),
-                modifier = Modifier.fillMaxSize(),
-                onBackspace = { state.eventSink(MessageComposerEvent.DeleteBackward) },
-            )
-            ComposerEmojiPickerState.Hidden,
-            ComposerEmojiPickerState.Loading -> CircularProgressIndicator()
+        SecondaryTabRow(selectedTabIndex = selectedTab) {
+            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(stringResource(R.string.screen_room_picker_emoji)) })
+            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.screen_room_picker_stickers)) })
         }
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            tabStateHolder.SaveableStateProvider(selectedTab) {
+                if (selectedTab == 0) {
+                    ComposerEmojiTab(sheetState, state.eventSink, emojiPickerRenderer)
+                } else {
+                    ComposerStickerTab(state)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComposerEmojiTab(
+    sheetState: ComposerEmojiPickerState,
+    eventSink: (MessageComposerEvent) -> Unit,
+    emojiPickerRenderer: EmojiPickerRenderer,
+) {
+    when (sheetState) {
+        is ComposerEmojiPickerState.Shown -> emojiPickerRenderer.Render(
+            state = sheetState.state,
+            onSelectEmoji = { emoji -> eventSink(MessageComposerEvent.InsertEmoji(emoji.unicode)) },
+            selectedEmojis = persistentSetOf(),
+            modifier = Modifier.fillMaxSize(),
+            onBackspace = { eventSink(MessageComposerEvent.DeleteBackward) },
+        )
+        ComposerEmojiPickerState.Hidden,
+        ComposerEmojiPickerState.Loading -> CircularProgressIndicator()
     }
 }
 

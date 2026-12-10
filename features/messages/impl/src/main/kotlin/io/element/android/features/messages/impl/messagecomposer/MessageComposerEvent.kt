@@ -9,6 +9,7 @@
 package io.element.android.features.messages.impl.messagecomposer
 
 import android.net.Uri
+import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.Suggestion
@@ -23,6 +24,8 @@ sealed interface MessageComposerEvent {
     data object DismissAttachmentMenu : MessageComposerEvent
     data object OpenEmojiPicker : MessageComposerEvent
     data object DismissEmojiPicker : MessageComposerEvent
+    data object LoadStickerPacks : MessageComposerEvent
+    data class SendSticker(val sticker: PackSticker) : MessageComposerEvent
     data object DeleteBackward : MessageComposerEvent
     data class InsertEmoji(val emoji: String) : MessageComposerEvent
     sealed interface PickAttachmentSource : MessageComposerEvent {

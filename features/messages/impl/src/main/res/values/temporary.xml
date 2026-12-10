@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_room_picker_emoji">Emoji</string>
+    <string name="screen_room_picker_stickers">Stickers</string>
+    <string name="screen_room_sticker_packs_empty">No sticker packs available</string>
+    <string name="screen_room_sticker_packs_load_failed">Couldn’t load sticker packs</string>
+    <string name="screen_room_sticker_pack_unnamed">Sticker pack</string>
+    <string name="screen_room_stickers_require_unencrypted_room">Shared pack stickers can only be sent in unencrypted conversations.</string>
+    <string name="screen_room_sticker_send_failed">Couldn’t send sticker</string>
+</resources>

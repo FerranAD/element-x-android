@@ -35,6 +35,7 @@ import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.messages.api.timeline.TextPillificator
 import io.element.android.features.messages.impl.MessagesNavigator
+import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
 import io.element.android.features.messages.impl.draft.ComposerDraftService
@@ -61,6 +62,7 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkBuilder
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
 import io.element.android.libraries.matrix.api.room.getDirectRoomMember
@@ -229,6 +231,9 @@ class MessageComposerPresenter(
             ComposerEmojiPickerState.Hidden
         }
 
+        var stickerPacks by remember(showEmojiPicker) { mutableStateOf<AsyncAction<List<StickerPack>>>(AsyncAction.Uninitialized) }
+        var isSendingSticker by remember { mutableStateOf(false) }
+
         val sendTypingNotifications by remember {
             sessionPreferencesStore.isSendTypingNotificationsEnabled()
         }.collectAsState(initial = true)
@@ -324,6 +329,33 @@ class MessageComposerPresenter(
                 MessageComposerEvent.DismissAttachmentMenu -> showAttachmentSourcePicker = false
                 MessageComposerEvent.OpenEmojiPicker -> showEmojiPicker = true
                 MessageComposerEvent.DismissEmojiPicker -> showEmojiPicker = false
+                MessageComposerEvent.LoadStickerPacks -> {
+                    if (showEmojiPicker && roomInfo.isEncrypted == false && !stickerPacks.isLoading()) {
+                        stickerPacks = AsyncAction.Loading
+                        localCoroutineScope.launch {
+                            stickerPacks = room.availableStickerPacks().fold(
+                                onSuccess = { AsyncAction.Success(it) },
+                                onFailure = { AsyncAction.Failure(it) },
+                            )
+                        }
+                    }
+                }
+                is MessageComposerEvent.SendSticker -> {
+                    if (!isSendingSticker && showEmojiPicker && room.info().isEncrypted == false) {
+                        isSendingSticker = true
+                        localCoroutineScope.launch {
+                            try {
+                                timelineController.invokeOnCurrentTimeline {
+                                    sendSticker(event.sticker.body, event.sticker.url, event.sticker.info)
+                                        .onSuccess { showEmojiPicker = false }
+                                        .onFailure { snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_sticker_send_failed)) }
+                                }
+                            } finally {
+                                isSendingSticker = false
+                            }
+                        }
+                    }
+                }
                 MessageComposerEvent.DeleteBackward -> markdownTextEditorState.deleteBackward()
                 is MessageComposerEvent.InsertEmoji -> {
                     markdownTextEditorState.insertText(event.emoji)
@@ -464,6 +496,9 @@ class MessageComposerPresenter(
             resolveAtRoomMentionDisplay = resolveAtRoomMentionDisplay,
             slashCommandAction = slashCommandAction.value,
             eventSink = ::handleEvent,
+            stickerPacks = stickerPacks,
+            canSendPackStickers = roomInfo.isEncrypted == false,
+            isSendingSticker = isSendingSticker,
         )
     }
 

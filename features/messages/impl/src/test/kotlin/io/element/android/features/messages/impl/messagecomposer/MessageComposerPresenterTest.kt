@@ -51,8 +51,10 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkBuilder
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
+import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
 import io.element.android.libraries.matrix.api.timeline.MsgType
@@ -114,6 +116,7 @@ import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.awaitLastSequentialItem
+import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -716,6 +719,49 @@ class MessageComposerPresenterTest : RobolectricTest() {
             assertThat(awaitItem().emojiPickerState).isEqualTo(ComposerEmojiPickerState.Shown(emojiPickerState))
             initialState.eventSink(MessageComposerEvent.DismissEmojiPicker)
             assertThat(awaitItem().emojiPickerState).isEqualTo(ComposerEmojiPickerState.Hidden)
+        }
+    }
+
+    @Test
+    fun `present - loads shared stickers and enqueues the selected sticker`() = runTest {
+        val sticker = PackSticker("wave", "A wave", "mxc://example.org/wave", info = null)
+        val pack = StickerPack(A_ROOM_ID, "waves", "Waves", attribution = null, stickers = listOf(sticker))
+        val sent = mutableListOf<PackSticker>()
+        val timeline = FakeTimeline().apply {
+            sendStickerLambda = { body, url, info ->
+                sent.add(sticker.copy(body = body, url = url, info = info))
+                Result.success(Unit)
+            }
+        }
+        val room = FakeJoinedRoom(liveTimeline = timeline, typingNoticeResult = { Result.success(Unit) }).apply {
+            givenRoomInfo(aRoomInfo(isEncrypted = false))
+            availableStickerPacksResult = Result.success(listOf(pack))
+        }
+        val presenter = createPresenter(room = room, emojiPickerPresenter = fakeEmojiPickerPresenter(FakeEmojiPickerState(isReady = true)))
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.OpenEmojiPicker)
+            awaitItem().eventSink(MessageComposerEvent.LoadStickerPacks)
+            val loaded = consumeItemsUntilPredicate { it.stickerPacks.isSuccess() }.last()
+            assertThat(loaded.stickerPacks).isEqualTo(AsyncAction.Success(listOf(pack)))
+            loaded.eventSink(MessageComposerEvent.SendSticker(sticker))
+            consumeItemsUntilPredicate { it.emojiPickerState == ComposerEmojiPickerState.Hidden && !it.isSendingSticker }
+            assertThat(sent).containsExactly(sticker)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - blocks shared sticker sending in encrypted rooms`() = runTest {
+        val room = FakeJoinedRoom(typingNoticeResult = { Result.success(Unit) }).apply {
+            givenRoomInfo(aRoomInfo(isEncrypted = true))
+        }
+        val presenter = createPresenter(room = room)
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.OpenEmojiPicker)
+            val opened = awaitLastSequentialItem()
+            assertThat(opened.canSendPackStickers).isFalse()
+            opened.eventSink(MessageComposerEvent.SendSticker(PackSticker("wave", "A wave", "mxc://example.org/wave", info = null)))
+            expectNoEvents()
         }
     }
 
