@@ -6,6 +6,8 @@ Apply `favourite-order.patch` and `cargo-lock.patch` from the root of a clean Ru
 
 The [patched SDK workflow](../../.github/workflows/patched-matrix-sdk.yml) builds each native target on a separate runner and packages the verified four-ABI AAR as the `patched-matrix-sdk-android` Actions artifact. It runs on pull requests that touch these patches and on manual dispatch. The workflow uses read-only repository access. Use an artifact from the exact reviewed source revision when building a release.
 
+The [first successful hosted build](https://github.com/FerranAD/element-x-android/actions/runs/47913377800) compiled and packaged all four ABIs. The downloaded AAR passed `verify-aar.sh` locally and had SHA-256 `b5db6ab831e2b22fcdd45d8623d78cb7dfc392199af8b5824735c80d8eb32ebf`.
+
 ## Build the Android binding locally
 
 Use the Kotlin SDK checkout at the release commit listed above. Its build uses JDK 17, Android platform 34, and Android NDK `29.0.14206865`. Install Rust 1.96.1, `cargo-ndk` 4.1.2 and `protoc`, and set `ANDROID_NDK_HOME` to the NDK directory. From the Kotlin SDK checkout, run the upstream build scripts against the patched Rust checkout.
