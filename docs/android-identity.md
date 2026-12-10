@@ -37,3 +37,5 @@ The identity pull request also passed the hosted debug, nightly, and release bui
 The Android lint job lost communication with its hosted runner. Its check annotation reports a runner failure without a lint result. [Android lint job](https://github.com/FerranAD/element-x-android/actions/runs/47908113824/job/146937973595)
 
 The local F-Droid release build generated a manifest and resources with the expected application ID and OAuth scheme, a non-debuggable application, backups disabled, and no Firebase broadcast receiver.
+
+A local Synapse instance delegated authentication to Matrix Authentication Service 1.29.0. Both the MAS OpenID discovery endpoint and Synapse's Matrix authentication metadata endpoint returned the expected issuer and authorization endpoint. This check covered server discovery. The Android browser sign-in and callback remain to be tested end to end. [MAS homeserver configuration](https://element-hq.github.io/matrix-authentication-service/setup/homeserver.html)
