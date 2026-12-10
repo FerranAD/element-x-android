@@ -8,4 +8,8 @@
     <string name="screen_room_stickers_require_unencrypted_room">Shared pack stickers can only be sent in unencrypted conversations.</string>
     <string name="screen_room_sticker_send_failed">Couldn’t send sticker</string>
     <string name="screen_room_recent_stickers">Recent stickers</string>
+    <string name="screen_room_favourite_stickers">Favourite stickers</string>
+    <string name="screen_room_add_favourite_sticker">Add sticker to favourites</string>
+    <string name="screen_room_remove_favourite_sticker">Remove sticker from favourites</string>
+    <string name="screen_room_sticker_favourites_hint">Touch and hold a sticker to add or remove a favourite.</string>
 </resources>

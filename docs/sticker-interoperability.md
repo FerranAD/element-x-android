@@ -16,6 +16,8 @@ The composer’s Stickers tab currently browses and sends existing packs in unen
 
 The picker remembers up to 24 recently sent shared stickers per account on the device. It stores media references and resolves them against the packs available in the current room. Use **Clear** in the **Recent stickers** section to clear that account’s local history.
 
+Touch and hold a sticker to add it to or remove it from **Favourite stickers**. The account stores up to 100 favourites on the device, with the newest first. Favourites appear where their source pack is available.
+
 ## Local smoke test
 
 Run `python3 tools/matrix/smoke-room-tags.py --stickers` with `synapse_homeserver` on PATH. The fixture creates a disposable unencrypted room, uploads a PNG, publishes a room pack, and verifies that a second Matrix device reads the pack, downloads the original bytes, and receives an `m.sticker` event.

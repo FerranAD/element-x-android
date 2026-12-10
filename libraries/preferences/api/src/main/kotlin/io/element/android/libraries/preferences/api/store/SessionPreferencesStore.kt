@@ -109,6 +109,9 @@ interface SessionPreferencesStore {
     suspend fun recordRecentSticker(url: String)
     suspend fun clearRecentStickers()
 
+    fun favouriteStickerUrls(): Flow<List<String>>
+    suspend fun toggleFavouriteSticker(url: String)
+
     /** Erases every preference of this session, so they all fall back to their defaults. */
     suspend fun clear()
 }

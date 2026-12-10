@@ -233,6 +233,11 @@ class MessageComposerPresenter(
 
         var stickerPacks by remember(showEmojiPicker) { mutableStateOf<AsyncAction<List<StickerPack>>>(AsyncAction.Uninitialized) }
         var isSendingSticker by remember { mutableStateOf(false) }
+        val favouriteStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted == false) {
+            remember { sessionPreferencesStore.favouriteStickerUrls() }.collectAsState(initial = emptyList()).value
+        } else {
+            emptyList()
+        }
         val recentStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted == false) {
             remember { sessionPreferencesStore.recentStickerUrls() }.collectAsState(initial = emptyList()).value
         } else {
@@ -334,6 +339,9 @@ class MessageComposerPresenter(
                 MessageComposerEvent.DismissAttachmentMenu -> showAttachmentSourcePicker = false
                 MessageComposerEvent.OpenEmojiPicker -> showEmojiPicker = true
                 MessageComposerEvent.DismissEmojiPicker -> showEmojiPicker = false
+                is MessageComposerEvent.ToggleFavouriteSticker -> localCoroutineScope.launch {
+                    runCatchingExceptions { sessionPreferencesStore.toggleFavouriteSticker(event.sticker.url) }
+                }
                 MessageComposerEvent.ClearRecentStickers -> localCoroutineScope.launch {
                     runCatchingExceptions { sessionPreferencesStore.clearRecentStickers() }
                 }
@@ -510,6 +518,7 @@ class MessageComposerPresenter(
             stickerPacks = stickerPacks,
             canSendPackStickers = roomInfo.isEncrypted == false,
             isSendingSticker = isSendingSticker,
+            favouriteStickerUrls = favouriteStickerUrls,
             recentStickerUrls = recentStickerUrls,
         )
     }

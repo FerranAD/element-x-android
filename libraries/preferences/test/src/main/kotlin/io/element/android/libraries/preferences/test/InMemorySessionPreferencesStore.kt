@@ -37,6 +37,7 @@ class InMemorySessionPreferencesStore(
     private val collapseLowPriorityByDefault = MutableStateFlow(true)
     private val showLowPriorityUnreadCount = MutableStateFlow(true)
     private val lowPriorityRoomsExpanded = MutableStateFlow(false)
+    private val favouriteStickerUrls = MutableStateFlow(emptyList<String>())
     private val recentStickerUrls = MutableStateFlow(emptyList<String>())
     var clearCallCount = 0
         private set
@@ -140,7 +141,17 @@ class InMemorySessionPreferencesStore(
         recentStickerUrls.value = emptyList()
     }
 
+    override fun favouriteStickerUrls(): Flow<List<String>> = favouriteStickerUrls
+
+    override suspend fun toggleFavouriteSticker(url: String) {
+        if (url.length > 1024 || url.any { it == '\n' || it == '\r' }) return
+        favouriteStickerUrls.update { favourites ->
+            if (url in favourites) favourites - url else (listOf(url) + favourites).take(100)
+        }
+    }
+
     override suspend fun clear() {
+        favouriteStickerUrls.value = emptyList()
         clearRecentStickers()
         resetRoomOrganisation()
         clearCallCount++

@@ -51,6 +51,7 @@ class DefaultSessionPreferencesStore(
     private val collapseLowPriorityByDefault = booleanPreferencesKey("collapseLowPriorityByDefault")
     private val showLowPriorityUnreadCount = booleanPreferencesKey("showLowPriorityUnreadCount")
     private val lowPriorityRoomsExpanded = booleanPreferencesKey("lowPriorityRoomsExpanded")
+    private val favouriteStickerUrls = stringPreferencesKey("favouriteStickerUrls")
     private val recentStickerUrls = stringPreferencesKey("recentStickerUrls")
     private val compressMediaPreset = stringPreferencesKey("compressMediaPreset")
 
@@ -149,6 +150,19 @@ class DefaultSessionPreferencesStore(
 
     override suspend fun clearRecentStickers() {
         store.edit { it.remove(recentStickerUrls) }
+    }
+
+    override fun favouriteStickerUrls(): Flow<List<String>> = store.data.map { preferences ->
+        preferences[favouriteStickerUrls]?.lines().orEmpty()
+    }
+
+    override suspend fun toggleFavouriteSticker(url: String) {
+        if (url.length > 1024 || url.any { it == '\n' || it == '\r' }) return
+        store.edit { preferences ->
+            val favourites = preferences[favouriteStickerUrls]?.lines().orEmpty()
+            val updated = if (url in favourites) favourites - url else (listOf(url) + favourites).take(100)
+            if (updated.isEmpty()) preferences.remove(favouriteStickerUrls) else preferences[favouriteStickerUrls] = updated.joinToString("\n")
+        }
     }
 
     override suspend fun clear() {

@@ -7,8 +7,9 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -33,11 +35,13 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
+import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.media.MediaSource
@@ -71,10 +75,11 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
             if (packs.data.isEmpty()) {
                 Text(stringResource(R.string.screen_room_sticker_packs_empty))
             } else {
-                val recentStickers = remember(packs.data, state.recentStickerUrls) {
-                    val available = packs.data.asSequence().flatMap { it.stickers.asSequence() }.associateBy { it.url }
-                    state.recentStickerUrls.mapNotNull(available::get)
+                val available = remember(packs.data) {
+                    packs.data.asSequence().flatMap { it.stickers.asSequence() }.associateBy { it.url }
                 }
+                val recentStickers = remember(available, state.recentStickerUrls) { state.recentStickerUrls.mapNotNull(available::get) }
+                val favouriteStickers = remember(available, state.favouriteStickerUrls) { state.favouriteStickerUrls.mapNotNull(available::get) }
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(64.dp),
                     contentPadding = PaddingValues(8.dp),
@@ -82,6 +87,15 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.screen_room_sticker_favourites_hint), style = ElementTheme.typography.fontBodySmRegular)
+                    }
+                    if (favouriteStickers.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Text(stringResource(R.string.screen_room_favourite_stickers), style = ElementTheme.typography.fontBodyMdMedium)
+                        }
+                        stickerItems(favouriteStickers, state)
+                    }
                     if (recentStickers.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -114,16 +128,32 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
 
 private fun LazyGridScope.stickerItems(stickers: List<PackSticker>, state: MessageComposerState) {
     items(stickers) { sticker ->
-        AsyncImage(
-            model = MediaRequestData(MediaSource(sticker.url), MediaRequestData.Kind.Content),
-            contentDescription = sticker.body.ifBlank { sticker.shortcode },
+        val isFavourite = sticker.url in state.favouriteStickerUrls
+        val favouriteAction = if (isFavourite) R.string.screen_room_remove_favourite_sticker else R.string.screen_room_add_favourite_sticker
+        Box(
             modifier = Modifier
                 .aspectRatio(1f)
-                .clickable(enabled = !state.isSendingSticker) {
-                    state.eventSink(MessageComposerEvent.SendSticker(sticker))
-                }
+                .combinedClickable(
+                    enabled = !state.isSendingSticker,
+                    onLongClickLabel = stringResource(favouriteAction),
+                    onLongClick = { state.eventSink(MessageComposerEvent.ToggleFavouriteSticker(sticker)) },
+                    onClick = { state.eventSink(MessageComposerEvent.SendSticker(sticker)) },
+                )
                 .padding(4.dp),
-        )
+        ) {
+            AsyncImage(
+                model = MediaRequestData(MediaSource(sticker.url), MediaRequestData.Kind.Content),
+                contentDescription = sticker.body.ifBlank { sticker.shortcode },
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (isFavourite) {
+                Icon(
+                    imageVector = CompoundIcons.FavouriteSolid(),
+                    contentDescription = null,
+                    modifier = Modifier.align(Alignment.TopEnd).size(16.dp),
+                )
+            }
+        }
     }
 }
 

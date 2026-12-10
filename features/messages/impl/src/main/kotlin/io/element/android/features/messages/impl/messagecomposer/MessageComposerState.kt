@@ -36,6 +36,7 @@ data class MessageComposerState(
     val stickerPacks: AsyncAction<List<StickerPack>> = AsyncAction.Uninitialized,
     val canSendPackStickers: Boolean = false,
     val isSendingSticker: Boolean = false,
+    val favouriteStickerUrls: List<String> = emptyList(),
     val recentStickerUrls: List<String> = emptyList(),
 )
 
