@@ -18,9 +18,9 @@ The SDK patch exposes cached favourite order through the room summary and uses t
 
 ## Local homeserver smoke test
 
-On Linux with `synapse_homeserver` on PATH, run `python3 tools/matrix/smoke-room-tags.py`. The test starts Synapse on loopback port 18008 with a temporary database and signing key on tmpfs. It creates a disposable account, signs in as a second device, verifies both favourite order values and the low-priority tag through sync, compares push rules, and removes low priority.
+On Linux with `synapse_homeserver` on PATH, run `python3 tools/matrix/smoke-room-tags.py`. The test starts Synapse on loopback port 18008 with a temporary database and signing key on tmpfs. Use `--port` to select another loopback port if 18008 is occupied. It creates a disposable account, signs in as a second device, verifies both favourite order values and the low-priority tag through sync, compares push rules, and removes low priority.
 
-To check Android, install a patched debug APK on a disposable emulator and run the same command with `--android emulator-5554` (use the serial from `adb devices`). Select `http://127.0.0.1:18008` as the account provider and enter `room-tags-smoke` as the username. Focus the password field and enter `password` in the fixture terminal to type the generated test password into Android.
+To check Android, install a patched debug APK on a disposable emulator and run the same command with `--android emulator-5554` (use the serial from `adb devices`). Select the URL printed by the fixture as the account provider and enter `room-tags-smoke` as the username. Focus the password field and enter `password` in the fixture terminal to type the generated test password into Android.
 
 Complete sign-in and open Chats. First pin should precede Second pin, with both above Normal conversation. Quiet conversation should appear only when the low-priority section is expanded. Collapse that section and enter `message` to send a message to Quiet conversation from another Matrix account. It should stay inside the collapsed section and contribute to the unread indicator. Run `swap` to update the orders from another Matrix session. Second pin should move above First pin while both stay pinned. Enter `exit` to stop the server. Push delivery requires a separate distributor and gateway test.
 

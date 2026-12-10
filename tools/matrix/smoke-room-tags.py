@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -16,9 +17,20 @@ from urllib.request import Request, urlopen
 
 parser = argparse.ArgumentParser(description='Verify Matrix room tags against disposable local Synapse.')
 parser.add_argument('--android', metavar='ADB_SERIAL', help='Keep the fixture running for Android UI verification.')
+parser.add_argument('--port', type=int, default=18008, help='Loopback port for the disposable homeserver.')
 options = parser.parse_args()
+if not 1 <= options.port <= 65535:
+    parser.error('--port must be between 1 and 65535')
 
-base = 'http://127.0.0.1:18008/_matrix/client'
+with socket.socket() as listener:
+    try:
+        listener.bind(('127.0.0.1', options.port))
+    except OSError as error:
+        parser.error(f'Cannot bind loopback port {options.port}: {error}')
+
+homeserver_url = f'http://127.0.0.1:{options.port}'
+adb_port = f'tcp:{options.port}'
+base = f'{homeserver_url}/_matrix/client'
 synapse = shutil.which('synapse_homeserver')
 if synapse is None:
     raise SystemExit('Install Synapse and put synapse_homeserver on PATH.')
@@ -42,7 +54,7 @@ with tempfile.TemporaryDirectory(dir='/dev/shm', prefix='element-matrix-smoke-')
 server_name: localhost
 pid_file: {root}/synapse.pid
 listeners:
-  - port: 18008
+  - port: {options.port}
     tls: false
     type: http
     bind_addresses: ['127.0.0.1']
@@ -110,9 +122,9 @@ trusted_key_servers: []
             request('POST', f'{quiet_room_path}/invite', {'user_id': sender['user_id']}, writer)
             request('POST', f'{quiet_room_path}/join', {}, sender['access_token'])
             adb = ['adb', '-s', options.android]
-            subprocess.run([*adb, 'reverse', '--no-rebind', 'tcp:18008', 'tcp:18008'], check=True)
+            subprocess.run([*adb, 'reverse', '--no-rebind', adb_port, adb_port], check=True)
             try:
-                print('Sign in at http://127.0.0.1:18008 as room-tags-smoke.')
+                print(f'Sign in at {homeserver_url} as room-tags-smoke.')
                 print('Commands: password (focus the password field first), swap, message, exit.')
                 orders = [0.1, 0.2]
                 commands = map(str.strip, sys.stdin)
@@ -140,7 +152,7 @@ trusted_key_servers: []
                         assert request('GET', '/v3/pushrules/', token=reader) == rules_before
                         print('Sent a message to Quiet conversation from another account. Push rules are unchanged.')
             finally:
-                subprocess.run([*adb, 'reverse', '--remove', 'tcp:18008'], check=False)
+                subprocess.run([*adb, 'reverse', '--remove', adb_port], check=False)
     finally:
         process.terminate()
         process.wait(timeout=10)
