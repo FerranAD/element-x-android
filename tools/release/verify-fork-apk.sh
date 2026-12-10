@@ -40,4 +40,6 @@ for abi in arm64-v8a armeabi-v7a x86 x86_64; do
     grep -Fxq "lib/$abi/libmatrix_sdk_ffi.so" <<< "$entries" || fail "Missing Matrix SDK native library for $abi."
 done
 
+"$build_tools/zipalign" -c -P 16 4 "$apk" || fail "APK is not aligned for 16 KiB native library pages."
+
 printf 'Verified com.github.ferranad.elementx %s (%s) with certificate %s\n' "$version_name" "$version_code" "$expected_cert"
