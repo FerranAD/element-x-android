@@ -93,9 +93,7 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
                         clientSecret = A_SECRET
                     )
                 ),
-                value(
-                    UnifiedPushConfig.NAME + " - " + A_SECRET
-                )
+                value(UnifiedPushConfig.NAME),
             )
     }
 
