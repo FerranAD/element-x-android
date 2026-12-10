@@ -35,3 +35,5 @@ The hosted Google Play release APK and bundle built successfully. The packaged m
 The identity pull request also passed the hosted debug, nightly, and release build jobs, along with unit and screenshot tests. [APK builds](https://github.com/FerranAD/element-x-android/actions/runs/47908114121) · [Test run](https://github.com/FerranAD/element-x-android/actions/runs/47908113855)
 
 The Android lint job lost communication with its hosted runner. Its check annotation reports a runner failure without a lint result. [Android lint job](https://github.com/FerranAD/element-x-android/actions/runs/47908113824/job/146937973595)
+
+The local F-Droid release build generated a manifest and resources with the expected application ID and OAuth scheme, a non-debuggable application, backups disabled, and no Firebase broadcast receiver.
