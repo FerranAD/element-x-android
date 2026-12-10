@@ -1,5 +1,4 @@
-[![Latest build](https://github.com/element-hq/element-x-android/actions/workflows/build.yml/badge.svg?query=branch%3Adevelop)](https://github.com/element-hq/element-x-android/actions/workflows/build.yml?query=branch%3Adevelop)
-[![codecov](https://codecov.io/github/element-hq/element-x-android/branch/develop/graph/badge.svg?token=ecwvia7amV)](https://codecov.io/github/element-hq/element-x-android)
+[![Latest build](https://github.com/FerranAD/element-x-android/actions/workflows/build.yml/badge.svg?query=branch%3Adevelop)](https://github.com/FerranAD/element-x-android/actions/workflows/build.yml?query=branch%3Adevelop)
 [![Element X Android Matrix room #element-x-android:matrix.org](https://img.shields.io/matrix/element-x-android:matrix.org.svg?label=%23element-x-android:matrix.org&logo=matrix&server_fqdn=matrix.org)](https://matrix.to/#/#element-x-android:matrix.org)
 [![Localazy](https://img.shields.io/endpoint?url=https%3A%2F%2Fconnect.localazy.com%2Fstatus%2Felement%2Fdata%3Fcontent%3Dall%26title%3Dlocalazy%26logo%3Dtrue)](https://localazy.com/p/element)
 
@@ -67,7 +66,7 @@ We're doing this as a way to share code between platforms and while we've seen p
 
 ## Status
 
-This project is actively developed and supported. New users are recommended to use Element X instead of the previous-generation app.
+The fork includes pinned favourites, collapsible low-priority chats, and an independent Android package. Native GIFs, sticker packs, and production distribution are still in development. See the [validation report](docs/fork-validation.md) for tested behaviour.
 
 ## Minimum SDK version
 
@@ -85,17 +84,17 @@ You can also come chat with the community in the Matrix [room](https://matrix.to
 
 ## Build instructions
 
-Just clone the project and open it in Android Studio. Make sure to select the
-`app` configuration when building (as we also have sample apps in the project).
+Use JDK 21, Android SDK Platform 37, and Build Tools 36.0.0 and 37.0.0. Run `git lfs pull` after cloning, then build the F-Droid development APK with the checked-in wrapper.
 
-To build against a local copy of the Rust SDK, see the [Developer
-onboarding](docs/_developer_onboarding.md#building-the-sdk-locally) instructions.
+```sh
+./gradlew :app:assembleFdroidDebug
+```
+
+For synchronised favourite order, install the patched SDK AAR and enable the matching Gradle property. The SDK guide covers emulator and universal builds. See the [Android build guide](docs/android-baseline.md), [patched SDK guide](patches/matrix-rust-sdk/README.md), and [upstream maintenance guide](docs/upstream-maintenance.md).
 
 ## Support
 
-When you are experiencing an issue on Element X Android, please first search in [GitHub issues](https://github.com/element-hq/element-x-android/issues)
-and then in [#element-x-android:matrix.org](https://matrix.to/#/#element-x-android:matrix.org).
-If after your research you still have a question, ask at [#element-x-android:matrix.org](https://matrix.to/#/#element-x-android:matrix.org). Otherwise feel free to create a GitHub issue if you encounter a bug or a crash, by explaining clearly in detail what happened. You can also perform bug reporting from the application settings. This is especially recommended when you encounter a crash.
+Report fork-specific issues in the [fork's GitHub issue tracker](https://github.com/FerranAD/element-x-android/issues). For upstream Element X questions, see the [upstream issue tracker](https://github.com/element-hq/element-x-android/issues) and [Matrix room](https://matrix.to/#/#element-x-android:matrix.org).
 
 ## Copyright and License
 
