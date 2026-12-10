@@ -136,6 +136,12 @@ interface Timeline : AutoCloseable {
     ): Result<Unit>
 
     /**
+     * Queues a Matrix sticker event for existing pack media. The URI refers to media already
+     * uploaded to Matrix. Use the attachment send path for private files that require encryption.
+     */
+    suspend fun sendSticker(body: String, url: String, info: ImageInfo?): Result<Unit>
+
+    /**
      * Replaces the content of a message, whether it has already been sent or is still local in the send queue.
      *
      * @param eventOrTransactionId the event to edit, identified by its event id once sent or by its transaction id while still local.

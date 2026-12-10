@@ -19,6 +19,7 @@ import io.element.android.libraries.matrix.api.media.GalleryItemInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaUploadHandler
 import io.element.android.libraries.matrix.api.media.VideoInfo
+import io.element.android.libraries.matrix.api.mxc.isMxcUrl
 import io.element.android.libraries.matrix.api.poll.PollKind
 import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -329,6 +330,13 @@ class RustTimeline(
             runCatchingExceptions<Unit> {
                 inner.send(content)
             }
+        }
+    }
+
+    override suspend fun sendSticker(body: String, url: String, info: ImageInfo?): Result<Unit> = withContext(dispatcher) {
+        runCatchingExceptions {
+            require(url.isMxcUrl()) { "Sticker media must use a Matrix content URI." }
+            inner.sendSticker(body, url, info?.map()).use { }
         }
     }
 

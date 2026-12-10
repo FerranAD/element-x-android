@@ -90,6 +90,12 @@ class FakeTimeline(
         sendMessageLambda(body, htmlBody, intentionalMentions, msgType, asPlainText)
     }
 
+    var sendStickerLambda: (String, String, ImageInfo?) -> Result<Unit> = { _, _, _ -> lambdaError() }
+
+    override suspend fun sendSticker(body: String, url: String, info: ImageInfo?): Result<Unit> = simulateLongTask {
+        sendStickerLambda(body, url, info)
+    }
+
     var redactEventLambda: (eventOrTransactionId: EventOrTransactionId, reason: String?) -> Result<Unit> = { _, _ ->
         lambdaError()
     }
