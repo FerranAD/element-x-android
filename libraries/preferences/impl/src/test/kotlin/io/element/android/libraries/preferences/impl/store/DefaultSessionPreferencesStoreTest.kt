@@ -36,7 +36,9 @@ class DefaultSessionPreferencesStoreTest {
         every { context.filesDir } returns filesDir
         every { context.noBackupFilesDir } returns filesDir
         val alice = UserId("@alice:example.org")
+        every { context.cacheDir } returns filesDir
         val endpoint = "https://catalogue.example.org/gifs"
+        val bytes = byteArrayOf(1, 2, 3)
         val firstJob = Job()
         try {
             val store = DefaultSessionPreferencesStore(context, alice, CoroutineScope(firstJob + Dispatchers.IO))
@@ -44,6 +46,7 @@ class DefaultSessionPreferencesStoreTest {
             store.setGifCatalogueEndpoint(endpoint)
             assertThat(store.gifThumbnailAutoplay().first()).isTrue()
             store.setGifThumbnailAutoplay(false)
+            store.cacheCatalogueGif(endpoint, "cat", bytes)
             store.toggleFavouriteCatalogueGif(endpoint, "cat", "A cat")
             store.recordRecentCatalogueGif(endpoint, "cat", "A cat")
             store.recordRecentCatalogueGif(endpoint, "dog", "A dog")
@@ -65,6 +68,12 @@ class DefaultSessionPreferencesStoreTest {
             assertThat(other.favouriteCatalogueGifs(endpoint).first()).isEmpty()
             assertThat(reopened.recentCatalogueGifs(endpoint).first()).containsExactly("cat", "Another cat", "dog", "A dog").inOrder()
             assertThat(other.recentCatalogueGifs(endpoint).first()).isEmpty()
+            other.setGifCatalogueEndpoint(endpoint)
+            assertThat(other.readCachedCatalogueGif(endpoint, "cat")).isNull()
+            assertThat(reopened.readCachedCatalogueGif(endpoint, "cat")).isEqualTo(bytes)
+            reopened.clearCatalogueGifCache(endpoint)
+            assertThat(reopened.readCachedCatalogueGif(endpoint, "cat")).isNull()
+            reopened.cacheCatalogueGif(endpoint, "cat", bytes)
             reopened.clearRecentCatalogueGifs(endpoint)
             assertThat(reopened.recentCatalogueGifs(endpoint).first()).isEmpty()
             assertThat(reopened.favouriteCatalogueGifs("https://elsewhere.example.org").first()).isEmpty()
@@ -75,6 +84,7 @@ class DefaultSessionPreferencesStoreTest {
             reopened.toggleFavouriteCatalogueGif(endpoint, "stale", "Stale result")
             reopened.setGifCatalogueEndpoint(endpoint)
             assertThat(reopened.favouriteCatalogueGifs(endpoint).first()).isEmpty()
+            assertThat(reopened.readCachedCatalogueGif(endpoint, "cat")).isNull()
             reopened.setGifCatalogueEndpoint(null)
             assertThat(reopened.gifCatalogueEndpoint().first()).isNull()
         } finally {

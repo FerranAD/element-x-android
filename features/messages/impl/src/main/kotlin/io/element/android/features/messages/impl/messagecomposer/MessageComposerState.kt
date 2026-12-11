@@ -51,6 +51,7 @@ data class MessageComposerState(
     val isSendingSticker: Boolean = false,
     val canChangeStickerPackSubscriptions: Boolean = false,
     val isChangingStickerPackSubscription: Boolean = false,
+    val readCachedCatalogueGif: suspend (endpoint: String, id: String) -> ByteArray? = { _, _ -> null },
     val gifThumbnailAutoplay: Boolean = false,
     val recentCatalogueGifs: Map<String, String> = emptyMap(),
     val favouriteCatalogueGifs: Map<String, String> = emptyMap(),

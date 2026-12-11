@@ -456,6 +456,17 @@ class MessageComposerPresenter(
                         }
                     }
                 }
+                is MessageComposerEvent.ClearCatalogueGifCache -> {
+                    if (showEmojiPicker && gifCatalogueEndpoint == event.endpoint) {
+                        localCoroutineScope.launch {
+                            runCatchingExceptions {
+                                sessionPreferencesStore.clearCatalogueGifCache(event.endpoint)
+                            }.onFailure {
+                                snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_gif_catalogue_settings_failed))
+                            }
+                        }
+                    }
+                }
                 is MessageComposerEvent.PreviewRemoteGif -> {
                     if (showEmojiPicker && gifCatalogueEndpoint == event.reference.endpoint && room.info().isEncrypted != null) {
                         localCoroutineScope.launch {
@@ -469,7 +480,12 @@ class MessageComposerPresenter(
                             ) {
                                 event.bytes.inputStream().use(privateStickerImageValidator::stage)
                             }
-                            if (opened) showEmojiPicker = false
+                            if (opened) {
+                                showEmojiPicker = false
+                                runCatchingExceptions {
+                                    sessionPreferencesStore.cacheCatalogueGif(event.reference.endpoint, event.reference.id, event.bytes)
+                                }
+                            }
                         }
                     }
                 }
@@ -967,6 +983,12 @@ class MessageComposerPresenter(
             canChangeStickerPackSubscriptions = room.canChangeStickerPackSubscriptions,
             isChangingStickerPackSubscription = isChangingStickerPackSubscription,
             gifCatalogueEndpoint = gifCatalogueEndpoint,
+            readCachedCatalogueGif = remember {
+                { endpoint, id ->
+                    check(sessionPreferencesStore.gifCatalogueEndpoint().first() == endpoint)
+                    sessionPreferencesStore.readCachedCatalogueGif(endpoint, id)
+                }
+            },
             favouriteCatalogueGifs = favouriteCatalogueGifs,
             recentCatalogueGifs = recentCatalogueGifs,
             gifThumbnailAutoplay = gifThumbnailAutoplay,

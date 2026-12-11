@@ -35,6 +35,7 @@ sealed interface MessageComposerEvent {
     data class ToggleFavouriteCatalogueGif(val endpoint: String, val id: String, val title: String) : MessageComposerEvent
     data class ConfigureGifCatalogue(val endpoint: String?) : MessageComposerEvent
     data class ClearRecentCatalogueGifs(val endpoint: String) : MessageComposerEvent
+    data class ClearCatalogueGifCache(val endpoint: String) : MessageComposerEvent
     class PreviewRemoteGif(val reference: CatalogueGifReference, val bytes: ByteArray) : MessageComposerEvent
     data object ChoosePrivateStickerImage : MessageComposerEvent
     data class CreatePersonalStickerPack(val name: String) : MessageComposerEvent

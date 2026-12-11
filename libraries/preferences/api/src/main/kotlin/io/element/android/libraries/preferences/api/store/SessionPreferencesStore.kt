@@ -114,6 +114,10 @@ interface SessionPreferencesStore {
     fun favouriteCatalogueGifs(endpoint: String): Flow<Map<String, String>>
     suspend fun toggleFavouriteCatalogueGif(endpoint: String, id: String, title: String)
 
+    suspend fun readCachedCatalogueGif(endpoint: String, id: String): ByteArray? = null
+    suspend fun cacheCatalogueGif(endpoint: String, id: String, bytes: ByteArray) = Unit
+    suspend fun clearCatalogueGifCache(endpoint: String) = Unit
+
     fun gifThumbnailAutoplay(): Flow<Boolean>
     suspend fun setGifThumbnailAutoplay(enabled: Boolean)
 

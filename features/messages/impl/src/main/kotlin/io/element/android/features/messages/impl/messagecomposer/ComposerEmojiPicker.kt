@@ -123,6 +123,7 @@ internal fun ComposerEmojiPicker(
                         autoplay = state.gifThumbnailAutoplay,
                         favourites = state.favouriteCatalogueGifs,
                         recents = state.recentCatalogueGifs,
+                        readCachedGif = state.readCachedCatalogueGif,
                     )
                 }
             }

@@ -52,6 +52,7 @@ internal fun ComposerGifTab(
     autoplay: Boolean = false,
     favourites: Map<String, String> = emptyMap(),
     recents: Map<String, String> = emptyMap(),
+    readCachedGif: suspend (String, String) -> ByteArray? = { _, _ -> null },
     catalogue: RemoteGifCatalogue = remember { RemoteGifCatalogue() },
 ) {
     var configuring by rememberSaveable { mutableStateOf(false) }
@@ -81,6 +82,8 @@ internal fun ComposerGifTab(
                 onAutoplayChange = { eventSink(MessageComposerEvent.SetGifThumbnailAutoplay(it)) },
                 recents = recents,
                 onClearRecents = { eventSink(MessageComposerEvent.ClearRecentCatalogueGifs(endpoint.toString())) },
+                onClearCache = { eventSink(MessageComposerEvent.ClearCatalogueGifCache(endpoint.toString())) },
+                readCachedGif = { id -> readCachedGif(endpoint.toString(), id) },
                 onPreview = { gif, bytes ->
                     eventSink(MessageComposerEvent.PreviewRemoteGif(CatalogueGifReference(endpoint.toString(), gif.id, gif.title), bytes))
                 },
@@ -139,6 +142,8 @@ private fun GifCatalogueResults(
     onFavouriteClick: (RemoteGif) -> Unit,
     recents: Map<String, String>,
     onClearRecents: () -> Unit,
+    onClearCache: () -> Unit,
+    readCachedGif: suspend (String) -> ByteArray?,
     onPreview: (RemoteGif, ByteArray) -> Unit,
 ) {
     var section by rememberSaveable(endpoint.toString()) { mutableStateOf(GifSection.Catalogue) }
@@ -169,7 +174,9 @@ private fun GifCatalogueResults(
     LaunchedEffect(endpoint, selected) {
         val gif = selected ?: return@LaunchedEffect
         downloadError = null
-        runCatchingExceptions { catalogue.download(endpoint, gif) }
+        runCatchingExceptions {
+            readCachedGif(gif.id) ?: catalogue.download(endpoint, gif)
+        }
             .onSuccess { onPreview(gif, it) }
             .onFailure { downloadError = it.gifError() }
         selected = null
@@ -200,6 +207,11 @@ private fun GifCatalogueResults(
             Row {
                 GifSection.entries.filterNot { it == section }.forEach { option ->
                     TextButton(onClick = { section = option }) { Text(stringResource(option.label)) }
+                }
+            }
+            if (section != GifSection.Catalogue) {
+                TextButton(onClick = onClearCache, enabled = selected == null) {
+                    Text(stringResource(R.string.screen_room_clear_gif_cache))
                 }
             }
             if (section == GifSection.Recents && recents.isNotEmpty()) {

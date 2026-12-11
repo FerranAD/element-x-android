@@ -27,9 +27,12 @@ import io.element.android.libraries.preferences.api.store.SessionPreferencesStor
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import io.element.android.libraries.preferences.api.store.localStickerFileName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 class DefaultSessionPreferencesStore(
@@ -38,6 +41,9 @@ class DefaultSessionPreferencesStore(
     @SessionCoroutineScope sessionCoroutineScope: CoroutineScope,
 ) : SessionPreferencesStore {
     companion object {
+        private const val MAX_CACHED_GIF_BYTES = 8 * 1024 * 1024
+        private const val GIF_CACHE_BYTES = 32 * 1024 * 1024
+
         fun storeFile(context: Context, sessionId: SessionId): File {
             val hashedUserId = sessionId.value.hash().take(16)
             return context.preferencesDataStoreFile("session_${hashedUserId}_preferences")
@@ -66,6 +72,7 @@ class DefaultSessionPreferencesStore(
     private val compressMediaPreset = stringPreferencesKey("compressMediaPreset")
 
     private val dataStoreFile = storeFile(context, sessionId)
+    private val gifCacheDirectory by lazy { File(context.cacheDir, "catalogue-gifs/${dataStoreFile.name}") }
     private val localStickerDirectory by lazy { File(context.noBackupFilesDir, "stickers/${dataStoreFile.name}") }
     private val store = PreferenceDataStoreFactory.create(
         scope = sessionCoroutineScope,
@@ -182,6 +189,65 @@ class DefaultSessionPreferencesStore(
     private fun String?.toGifEntries(): Map<String, String> =
         this?.lineSequence()?.filter { '\t' in it }?.associate { it.substringBefore('\t') to it.substringAfter('\t') }.orEmpty()
 
+    override suspend fun readCachedCatalogueGif(endpoint: String, id: String): ByteArray? = withContext(Dispatchers.IO) {
+        var bytes: ByteArray? = null
+        store.edit { preferences ->
+            if (preferences[gifCatalogueEndpoint] != endpoint) return@edit
+            val file = cachedGifFile(endpoint, id)
+            if (file.length() in 1..MAX_CACHED_GIF_BYTES) {
+                try {
+                    bytes = file.readBytes()
+                    file.setLastModified(System.currentTimeMillis())
+                } catch (_: IOException) {
+                    // Android may reclaim cache files at any time.
+                }
+            }
+        }
+        bytes
+    }
+
+    override suspend fun cacheCatalogueGif(endpoint: String, id: String, bytes: ByteArray) {
+        if (bytes.size !in 1..MAX_CACHED_GIF_BYTES) return
+        withContext(Dispatchers.IO) {
+            store.edit { preferences ->
+                if (preferences[gifCatalogueEndpoint] != endpoint) return@edit
+                val file = cachedGifFile(endpoint, id)
+                if (file.exists()) return@edit
+                gifCacheDirectory.mkdirs()
+                val entries = gifCacheDirectory.listFiles().orEmpty().filter(File::isFile).sortedBy(File::lastModified)
+                var used = entries.sumOf(File::length)
+                for (entry in entries) {
+                    if (used + bytes.size <= GIF_CACHE_BYTES) break
+                    val length = entry.length()
+                    if (entry.delete()) used -= length
+                }
+                if (used + bytes.size > GIF_CACHE_BYTES) return@edit
+                val temporary = File.createTempFile("gif-", ".tmp", gifCacheDirectory)
+                try {
+                    temporary.writeBytes(bytes)
+                    check(temporary.renameTo(file))
+                } finally {
+                    temporary.delete()
+                }
+            }
+        }
+    }
+
+    override suspend fun clearCatalogueGifCache(endpoint: String) {
+        withContext(Dispatchers.IO) {
+            store.edit { preferences ->
+                if (preferences[gifCatalogueEndpoint] == endpoint) deleteCatalogueGifCache()
+            }
+        }
+    }
+
+    private fun cachedGifFile(endpoint: String, id: String): File =
+        File(gifCacheDirectory, ("$endpoint\n$id").hash() + ".gif")
+
+    private suspend fun deleteCatalogueGifCache() = withContext(Dispatchers.IO) {
+        check(gifCacheDirectory.deleteRecursively())
+    }
+
     override fun gifThumbnailAutoplay(): Flow<Boolean> = store.data.map { it[gifThumbnailAutoplay] ?: true }
 
     override suspend fun setGifThumbnailAutoplay(enabled: Boolean) = update(gifThumbnailAutoplay, enabled)
@@ -193,6 +259,7 @@ class DefaultSessionPreferencesStore(
             if (preferences[gifCatalogueEndpoint] != endpoint) {
                 preferences.remove(favouriteCatalogueGifs)
                 preferences.remove(recentCatalogueGifs)
+                deleteCatalogueGifCache()
             }
             if (endpoint == null) preferences.remove(gifCatalogueEndpoint) else preferences[gifCatalogueEndpoint] = endpoint
         }
@@ -394,6 +461,7 @@ class DefaultSessionPreferencesStore(
     override suspend fun clear() {
         dataStoreFile.safeDelete()
         localStickerDirectory.deleteRecursively()
+        deleteCatalogueGifCache()
     }
 
     private suspend fun <T> update(key: Preferences.Key<T>, value: T) {
