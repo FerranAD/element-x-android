@@ -49,4 +49,6 @@ The unsigned F-Droid build at `8130143ec5` passed R8 and vital lint using the up
 
 On `b4a025842d`, `:app:testFdroidDebugUnitTest` and `:app:lintFdroidDebug` completed successfully. Both app tests passed, covering intent handling and OAuth redirects. This is local F-Droid debug validation.
 
+The patched SDK completed its Android ARM64 build with the `small-release-stripped` profile. The native output is AArch64 ELF64 with 16 KiB load segment alignment. It exports the image-pack subscription method and UniFFI checksum, and the generated main Kotlin binding matches the existing patched x86_64 binding. The ARM64 library SHA-256 is `fc3261aa315ff8534127d9b9af9f586b111f811ecda4daa1c615043b0001a66a`. The remaining native targets must finish before the universal AAR can be verified.
+
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
