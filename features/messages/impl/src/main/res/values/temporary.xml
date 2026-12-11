@@ -13,4 +13,5 @@
     <string name="screen_room_remove_favourite_sticker">Remove sticker from favourites</string>
     <string name="screen_room_sticker_favourites_hint">Touch and hold a sticker to add or remove a favourite.</string>
     <string name="screen_room_all_sticker_packs">All sticker packs</string>
+    <string name="screen_room_choose_encrypted_sticker_image">Choose image to send encrypted</string>
 </resources>

@@ -26,6 +26,7 @@ sealed interface MessageComposerEvent {
     data object DismissEmojiPicker : MessageComposerEvent
     data class ToggleFavouriteSticker(val sticker: PackSticker) : MessageComposerEvent
     data object ClearRecentStickers : MessageComposerEvent
+    data object ChoosePrivateStickerImage : MessageComposerEvent
     data object LoadStickerPacks : MessageComposerEvent
     data class SendSticker(val sticker: PackSticker) : MessageComposerEvent
     data object DeleteBackward : MessageComposerEvent

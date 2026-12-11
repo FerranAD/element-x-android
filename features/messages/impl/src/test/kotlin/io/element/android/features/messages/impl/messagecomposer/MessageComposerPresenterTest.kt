@@ -759,17 +759,22 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - blocks shared sticker sending in encrypted rooms`() = runTest {
+    fun `present - uses the image preview instead of shared stickers in encrypted rooms`() = runTest {
         val room = FakeJoinedRoom(typingNoticeResult = { Result.success(Unit) }).apply {
             givenRoomInfo(aRoomInfo(isEncrypted = true))
         }
-        val presenter = createPresenter(room = room)
+        val onPreview = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
+        val presenter = createPresenter(room = room, navigator = FakeMessagesNavigator(onPreviewAttachmentLambda = onPreview))
         presenter.test {
             awaitFirstItem().eventSink(MessageComposerEvent.OpenEmojiPicker)
             val opened = awaitLastSequentialItem()
             assertThat(opened.canSendPackStickers).isFalse()
+            assertThat(opened.canChoosePrivateStickerImage).isTrue()
             opened.eventSink(MessageComposerEvent.SendSticker(PackSticker("wave", "A wave", "mxc://example.org/wave", info = null)))
             expectNoEvents()
+            opened.eventSink(MessageComposerEvent.ChoosePrivateStickerImage)
+            assertThat(awaitLastSequentialItem().emojiPickerState).isEqualTo(ComposerEmojiPickerState.Hidden)
+            onPreview.assertions().isCalledOnce()
         }
     }
 

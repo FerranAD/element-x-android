@@ -200,6 +200,11 @@ class MessageComposerPresenter(
         val isSendGalleryMessagesEnabled by featureFlagService.isFeatureEnabledFlow(FeatureFlags.SendGalleryMessages)
             .collectAsState(initial = false)
 
+        val privateStickerImagePicker = mediaPickerProvider.registerGalleryImagePicker { uri ->
+            if (room.info().isEncrypted == true) {
+                localCoroutineScope.handlePickedMedia(uri)
+            }
+        }
         val galleryMediaPicker = mediaPickerProvider.registerGalleryPicker { uri, mimeType ->
             localCoroutineScope.handlePickedMedia(uri, mimeType)
         }
@@ -344,6 +349,12 @@ class MessageComposerPresenter(
                 }
                 MessageComposerEvent.ClearRecentStickers -> localCoroutineScope.launch {
                     runCatchingExceptions { sessionPreferencesStore.clearRecentStickers() }
+                }
+                MessageComposerEvent.ChoosePrivateStickerImage -> {
+                    if (showEmojiPicker && room.info().isEncrypted == true) {
+                        showEmojiPicker = false
+                        privateStickerImagePicker.launch()
+                    }
                 }
                 MessageComposerEvent.LoadStickerPacks -> {
                     if (showEmojiPicker && roomInfo.isEncrypted == false && !stickerPacks.isLoading()) {
@@ -516,6 +527,7 @@ class MessageComposerPresenter(
             slashCommandAction = slashCommandAction.value,
             eventSink = ::handleEvent,
             stickerPacks = stickerPacks,
+            canChoosePrivateStickerImage = roomInfo.isEncrypted == true,
             canSendPackStickers = roomInfo.isEncrypted == false,
             isSendingSticker = isSendingSticker,
             favouriteStickerUrls = favouriteStickerUrls,

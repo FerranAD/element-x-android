@@ -34,6 +34,7 @@ data class MessageComposerState(
     val slashCommandAction: AsyncAction<Unit>,
     val eventSink: (MessageComposerEvent) -> Unit,
     val stickerPacks: AsyncAction<List<StickerPack>> = AsyncAction.Uninitialized,
+    val canChoosePrivateStickerImage: Boolean = false,
     val canSendPackStickers: Boolean = false,
     val isSendingSticker: Boolean = false,
     val favouriteStickerUrls: List<String> = emptyList(),

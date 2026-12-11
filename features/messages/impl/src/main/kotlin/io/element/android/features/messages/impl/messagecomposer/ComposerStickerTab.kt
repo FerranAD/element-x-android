@@ -59,10 +59,14 @@ import io.element.android.libraries.ui.strings.CommonStrings
 @Composable
 internal fun ComposerStickerTab(state: MessageComposerState) {
     if (!state.canSendPackStickers) {
-        Text(
-            text = stringResource(R.string.screen_room_stickers_require_unencrypted_room),
-            modifier = Modifier.padding(16.dp),
-        )
+        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.screen_room_stickers_require_unencrypted_room))
+            if (state.canChoosePrivateStickerImage) {
+                TextButton(onClick = { state.eventSink(MessageComposerEvent.ChoosePrivateStickerImage) }) {
+                    Text(stringResource(R.string.screen_room_choose_encrypted_sticker_image))
+                }
+            }
+        }
         return
     }
 
