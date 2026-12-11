@@ -27,4 +27,6 @@ The preferences unit suite also passes a disk-backed sticker history test. It cl
 
 A disposable signing test re-signed the earlier F-Droid release build and passed signature, certificate, application ID, version, native-library, and 16 KiB ZIP alignment checks for `26.12.0` (`202612000`). The local release verifier rejected the repository debug certificate. It also rejected the development application ID after the APK was signed with a disposable test key. The release workflow now runs the messages unit suite before signing. [Release workflow](../.github/workflows/fork-release.yml)
 
+All 100 selected composer tests passed after adding tests for private sticker image validation. The tests use API 36 Robolectric with native graphics to check PNG and GIF format detection, the 2048-pixel boundary, and rejection of invalid or oversized input. The system photo picker and encrypted upload still need an on-device check.
+
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
