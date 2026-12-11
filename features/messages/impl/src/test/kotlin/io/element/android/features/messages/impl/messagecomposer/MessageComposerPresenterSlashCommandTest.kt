@@ -283,6 +283,7 @@ class MessageComposerPresenterSlashCommandTest {
     ) = MessageComposerPresenter(
         context = mockk(),
         privateStickerImageValidator = mockk(),
+        attachmentImageEditor = mockk(),
         navigator = navigator,
         sessionCoroutineScope = this,
         threadRoot = threadRoot,

@@ -39,6 +39,7 @@ import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
+import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEditor
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
@@ -129,6 +130,7 @@ import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
 class MessageComposerPresenter(
     @ApplicationContext private val context: Context,
     private val privateStickerImageValidator: PrivateStickerImageValidator,
+    private val attachmentImageEditor: AttachmentImageEditor,
     @Assisted private val navigator: MessagesNavigator,
     @Assisted private val timelineController: TimelineController,
     @Assisted private val threadRoot: ThreadId?,
@@ -415,7 +417,9 @@ class MessageComposerPresenter(
                                 privateStickerImageValidator.stage(event.uri).also { staged = it }
                             }
                             localStickerDraft?.image?.file?.delete()
-                            localStickerDraft = LocalStickerDraft(event.packId, checkNotNull(staged))
+                            val image = checkNotNull(staged)
+                            val editableMedia = if (image.canCrop) createLocalMedia(image.uri, image.mimeType) else null
+                            localStickerDraft = LocalStickerDraft(event.packId, image, editableMedia)
                             staged = null
                         }.onFailure {
                             snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_private_sticker_image_invalid))
@@ -424,9 +428,41 @@ class MessageComposerPresenter(
                         staged?.file?.delete()
                     }
                 }
-                is MessageComposerEvent.SaveLocalSticker -> {
+                is MessageComposerEvent.CropLocalSticker -> {
                     val draft = localStickerDraft
-                    localStickerDraft = null
+                    val media = draft?.editableMedia
+                    if (draft != null && media != null && !draft.applyingCrop && event.edits.hasChanges) {
+                        val pending = draft.copy(applyingCrop = true)
+                        localStickerDraft = pending
+                        localCoroutineScope.launch {
+                            attachmentImageEditor.exportEdits(media, event.edits)
+                                .onSuccess { edited ->
+                                    if (localStickerDraft === pending) {
+                                        localStickerDraft = pending.copy(
+                                            image = PrivateStickerImageValidator.StagedImage(
+                                                edited.file,
+                                                edited.localMedia.uri,
+                                                edited.localMedia.info.mimeType,
+                                                canCrop = true,
+                                            ),
+                                            editableMedia = edited.localMedia,
+                                            applyingCrop = false,
+                                        )
+                                        draft.image.file.delete()
+                                    } else {
+                                        edited.file.delete()
+                                    }
+                                }
+                                .onFailure {
+                                    if (localStickerDraft === pending) localStickerDraft = draft
+                                    snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_local_sticker_crop_failed))
+                                }
+                        }
+                    }
+                }
+                is MessageComposerEvent.SaveLocalSticker -> {
+                    val draft = localStickerDraft?.takeUnless { it.applyingCrop }
+                    if (draft != null) localStickerDraft = null
                     if (draft != null) {
                         localCoroutineScope.launch {
                             try {

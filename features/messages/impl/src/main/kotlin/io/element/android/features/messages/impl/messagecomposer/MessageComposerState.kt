@@ -14,6 +14,7 @@ import io.element.android.libraries.emoji.api.picker.EmojiPickerState
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.StickerPack
+import io.element.android.libraries.mediaviewer.api.local.LocalMedia
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
@@ -60,4 +61,9 @@ sealed interface ComposerEmojiPickerState {
     data class Shown(val state: EmojiPickerState) : ComposerEmojiPickerState
 }
 
-data class LocalStickerDraft(val packId: String, val image: PrivateStickerImageValidator.StagedImage)
+data class LocalStickerDraft(
+    val packId: String,
+    val image: PrivateStickerImageValidator.StagedImage,
+    val editableMedia: LocalMedia? = null,
+    val applyingCrop: Boolean = false,
+)

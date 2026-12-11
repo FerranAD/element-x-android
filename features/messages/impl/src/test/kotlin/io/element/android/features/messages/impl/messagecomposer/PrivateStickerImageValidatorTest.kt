@@ -56,7 +56,25 @@ class PrivateStickerImageValidatorTest : RobolectricTest() {
             try {
                 assertThat(staged.uri).isEqualTo(preview)
                 assertThat(staged.mimeType).isEqualTo("image/png")
+                assertThat(staged.canCrop).isTrue()
                 assertThat(staged.file.parentFile).isEqualTo(File(context.cacheDir, "private-sticker-previews"))
+                assertThat(staged.file.readBytes()).isEqualTo(bytes)
+            } finally {
+                staged.file.delete()
+            }
+        }
+    }
+
+    @Test
+    fun `GIF drafts keep the original file and cannot enter the still image editor`() {
+        val context = RuntimeEnvironment.getApplication()
+        val authority = "${context.packageName}.fileprovider"
+        val bytes = Base64.getDecoder().decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+        mockkStatic(FileProvider::class) {
+            every { FileProvider.getUriForFile(context, authority, any<File>()) } returns Uri.EMPTY
+            val staged = validator.stage(bytes.inputStream())
+            try {
+                assertThat(staged.canCrop).isFalse()
                 assertThat(staged.file.readBytes()).isEqualTo(bytes)
             } finally {
                 staged.file.delete()

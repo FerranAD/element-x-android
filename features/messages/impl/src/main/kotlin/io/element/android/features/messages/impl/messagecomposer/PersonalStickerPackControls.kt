@@ -21,14 +21,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
+import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEditorState
+import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEditorView
+import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEdits
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Icon
@@ -68,6 +74,7 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
         if (draft != null) {
             LocalStickerSaveDialog(
                 draft = draft,
+                onCrop = { state.eventSink(MessageComposerEvent.CropLocalSticker(it)) },
                 onSave = { state.eventSink(MessageComposerEvent.SaveLocalSticker(it)) },
                 onDismiss = { state.eventSink(MessageComposerEvent.DismissLocalStickerDraft) },
             )
@@ -335,9 +342,35 @@ internal fun PublishStickerPackDialogPreview() = ElementPreview {
 }
 
 @Composable
-private fun LocalStickerSaveDialog(draft: LocalStickerDraft, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var description by rememberSaveable(draft.image.uri.toString()) { mutableStateOf("") }
+private fun LocalStickerSaveDialog(
+    draft: LocalStickerDraft,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onCrop: (AttachmentImageEdits) -> Unit = {},
+) {
+    var cropping by remember { mutableStateOf(false) }
+    var edits by remember { mutableStateOf(AttachmentImageEdits()) }
+    var description by rememberSaveable(draft.packId) { mutableStateOf("") }
     val defaultDescription = stringResource(R.string.screen_room_local_sticker_unnamed)
+    val media = draft.editableMedia
+    if (cropping && media != null) {
+        Dialog(onDismissRequest = { cropping = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            AttachmentImageEditorView(
+                state = AttachmentImageEditorState(media, edits, previewDebug = false),
+                onCropRectChange = { edits = edits.copy(cropRect = it) },
+                onRotateClick = { edits = edits.rotateAntiClockwise() },
+                onFlipHorizontallyClick = { edits = edits.flipHorizontally() },
+                onFlipVerticallyClick = { edits = edits.flipVertically() },
+                onCancelClick = { cropping = false },
+                onResetClick = { edits = AttachmentImageEdits() },
+                onDoneClick = {
+                    cropping = false
+                    onCrop(edits)
+                },
+            )
+        }
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.screen_room_add_local_sticker)) },
@@ -348,6 +381,15 @@ private fun LocalStickerSaveDialog(draft: LocalStickerDraft, onSave: (String) ->
                     contentDescription = null,
                     modifier = Modifier.fillMaxWidth().height(144.dp),
                 )
+                if (media != null) {
+                    TextButton(
+                        enabled = !draft.applyingCrop,
+                        onClick = {
+                            edits = AttachmentImageEdits()
+                            cropping = true
+                        },
+                    ) { Text(stringResource(R.string.screen_room_local_sticker_crop)) }
+                }
                 TextField(
                     value = description,
                     onValueChange = { description = it.take(1024) },
@@ -358,7 +400,7 @@ private fun LocalStickerSaveDialog(draft: LocalStickerDraft, onSave: (String) ->
         },
         confirmButton = {
             TextButton(
-                enabled = description.trim().none(Char::isISOControl),
+                enabled = !draft.applyingCrop && description.trim().none(Char::isISOControl),
                 onClick = { onSave(description.ifBlank { defaultDescription }) },
             ) { Text(stringResource(CommonStrings.action_save)) }
         },

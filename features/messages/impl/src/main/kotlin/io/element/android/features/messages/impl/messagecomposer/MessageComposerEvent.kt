@@ -9,6 +9,7 @@
 package io.element.android.features.messages.impl.messagecomposer
 
 import android.net.Uri
+import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEdits
 import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
@@ -37,6 +38,7 @@ sealed interface MessageComposerEvent {
     data class SaveReceivedStickerToPack(val packId: String?) : MessageComposerEvent
     data class AddPersonalPackSticker(val packId: String, val sticker: PackSticker) : MessageComposerEvent
     data class PreviewLocalSticker(val packId: String, val uri: Uri) : MessageComposerEvent
+    data class CropLocalSticker(val edits: AttachmentImageEdits) : MessageComposerEvent
     data class SaveLocalSticker(val description: String) : MessageComposerEvent
     data object DismissLocalStickerDraft : MessageComposerEvent
     data class SendLocalSticker(val sticker: PackSticker) : MessageComposerEvent

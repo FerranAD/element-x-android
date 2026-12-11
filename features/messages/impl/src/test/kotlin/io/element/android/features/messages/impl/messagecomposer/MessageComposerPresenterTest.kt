@@ -1888,6 +1888,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
     ) = MessageComposerPresenter(
         context = mockk(),
         privateStickerImageValidator = privateStickerImageValidator,
+        attachmentImageEditor = mockk(),
         navigator = navigator,
         sessionCoroutineScope = this,
         threadRoot = threadRoot,
