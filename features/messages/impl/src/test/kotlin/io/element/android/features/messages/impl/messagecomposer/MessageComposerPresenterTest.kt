@@ -820,6 +820,35 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `present - reopens a recent device-only sticker as an encrypted room image attachment`() = runTest {
+        val reference = "local-sticker:00000000-0000-0000-0000-000000000001.png"
+        val sticker = PackSticker("local", "My image", reference, info = null)
+        val store = InMemorySessionPreferencesStore().apply { recordRecentSticker(reference) }
+        val preferences = object : SessionPreferencesStore by store {
+            override fun localStickerFile(reference: String): File? =
+                File("/test/sticker.png").takeIf { reference == sticker.url }
+        }
+        val room = FakeJoinedRoom(typingNoticeResult = { Result.success(Unit) }).apply {
+            givenRoomInfo(aRoomInfo(isEncrypted = true))
+        }
+        val previewed = mutableListOf<Attachment>()
+        val navigator = FakeMessagesNavigator(
+            onPreviewAttachmentLambda = { attachments, _ -> previewed.addAll(attachments) },
+        )
+        createPresenter(room = room, navigator = navigator, sessionPreferencesStore = preferences).test {
+            awaitFirstItem().eventSink(MessageComposerEvent.OpenEmojiPicker)
+            val state = consumeItemsUntilPredicate { it.recentStickerUrls == listOf(reference) }.last()
+            assertThat(state.canSendPackStickers).isFalse()
+            state.eventSink(MessageComposerEvent.SendLocalSticker(sticker))
+            consumeItemsUntilPredicate { it.emojiPickerState == ComposerEmojiPickerState.Hidden }
+            val attachment = previewed.single() as Attachment.Media
+            assertThat(attachment.localStickerReference).isEqualTo(reference)
+            assertThat(attachment.localMedia.info.mimeType).isEqualTo("image/png")
+            assertThat(attachment.sendAsFile).isFalse()
+        }
+    }
+
+    @Test
     fun `present - rejects an invalid private sticker image before opening preview`() = runTest {
         val room = FakeJoinedRoom(typingNoticeResult = { Result.success(Unit) }).apply {
             givenRoomInfo(aRoomInfo(isEncrypted = true))

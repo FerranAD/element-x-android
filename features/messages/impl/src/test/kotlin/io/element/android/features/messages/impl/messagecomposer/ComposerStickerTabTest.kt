@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -185,19 +186,22 @@ class ComposerStickerTabTest : RobolectricTest() {
     }
 
     @Test
-    fun `saved local image in encrypted room can be favourited and opens the image attachment path`() = runAndroidComposeUiTest {
+    fun `saved local image in encrypted room appears in Recents and opens the image attachment path`() = runAndroidComposeUiTest {
         val sticker = PackSticker("local", "My image", "local-sticker:00000000-0000-0000-0000-000000000001.png", info = null)
         val events = mutableListOf<MessageComposerEvent>()
         setSafeContent {
             ComposerStickerTab(
                 aMessageComposerState(eventSink = { events.add(it) }).copy(
                     canChoosePrivateStickerImage = true,
+                    recentStickerUrls = listOf(sticker.url),
                     personalStickerPacks = listOf(PersonalStickerPack("pack", "My stickers", listOf(sticker))),
                 ),
             )
         }
 
-        onNodeWithContentDescription(sticker.body).performClick()
+        onNodeWithText("Recent stickers").assertIsDisplayed()
+        val matchingImages = onAllNodesWithContentDescription(sticker.body)
+        matchingImages[0].performClick()
         onNodeWithText("Add sticker to favourites").performClick()
         onNodeWithText("Preview as image attachment").performClick()
         runOnIdle {
