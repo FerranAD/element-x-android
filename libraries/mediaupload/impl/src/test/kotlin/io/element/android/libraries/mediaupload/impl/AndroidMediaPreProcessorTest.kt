@@ -17,11 +17,16 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.androidutils.file.TemporaryUriDeleter
 import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.FileInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.ThumbnailInfo
 import io.element.android.libraries.matrix.api.media.VideoInfo
+import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
+import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
+import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaPreProcessor
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
@@ -359,28 +364,39 @@ class AndroidMediaPreProcessorTest : RobolectricTest() {
     }
 
     @Test
-    @Ignore("Ignore now that min API for enterprise is 33")
-    fun `test processing gif`() = runTest {
-        val mediaUploadInfo = process(
-            asset = assetAnimatedGif,
-            mediaOptimizationConfig = MediaOptimizationConfig(
-                compressImages = true,
-                videoCompressionPreset = VideoCompressionPreset.STANDARD,
+    fun `sending an animated gif hands the original bytes and image metadata to the timeline`() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val file = getFileFromAssets(context, assetAnimatedGif.filename)
+        val originalBytes = file.readBytes()
+        val timeline = FakeTimeline()
+        val send = lambdaRecorder { image: File, _: File?, info: ImageInfo, _: String?, _: String?, _: EventId? ->
+            assertThat(image.readBytes()).isEqualTo(originalBytes)
+            assertThat(info.mimetype).isEqualTo(MimeTypes.Gif)
+            assertThat(info.width).isEqualTo(assetAnimatedGif.width)
+            assertThat(info.height).isEqualTo(assetAnimatedGif.height)
+            assertThat(info.size).isEqualTo(assetAnimatedGif.size)
+            Result.success(FakeMediaUploadHandler())
+        }
+        timeline.sendImageLambda = send
+        val config = MediaOptimizationConfig(
+            compressImages = true,
+            videoCompressionPreset = VideoCompressionPreset.STANDARD,
+        )
+        val sender = DefaultMediaSender(
+            preProcessor = createAndroidMediaPreProcessor(
+                context = context,
+                sdkIntVersion = Build.VERSION_CODES.Q,
+                temporaryUriDeleter = FakeTemporaryUriDeleter {},
             ),
+            room = FakeJoinedRoom(liveTimeline = timeline),
+            timelineMode = Timeline.Mode.Live,
+            mediaOptimizationConfigProvider = { config },
         )
-        val info = mediaUploadInfo as MediaUploadInfo.Image
-        assertThat(info.thumbnailFile).isNotNull()
-        assertThat(info.imageInfo).isEqualTo(
-            ImageInfo(
-                height = assetAnimatedGif.height,
-                width = assetAnimatedGif.width,
-                mimetype = assetAnimatedGif.mimeType,
-                size = assetAnimatedGif.size,
-                thumbnailInfo = ThumbnailInfo(height = 50, width = 50, mimetype = MimeTypes.Jpeg, size = 691),
-                thumbnailSource = null,
-                blurhash = "K00000fQfQfQfQfQfQfQfQ",
-            )
-        )
+
+        val result = sender.sendMedia(file.toUri(), MimeTypes.Gif, mediaOptimizationConfig = config)
+
+        assertThat(result.isSuccess).isTrue()
+        send.assertions().isCalledOnce()
     }
 
     @Test

@@ -41,4 +41,6 @@ The full messages suite passed 731 tests with one existing timeline test skipped
 
 Source commit `9f598b385b` built successfully with `:app:assembleFdroidDebug`, including the GIF cache. The standalone development APK is at `app/build/outputs/apk/fdroid/debug/app-fdroid-universal-debug.apk`. Android build tools verified APK Signature Scheme v2 with the repository debug certificate, the debuggable package `com.github.ferranad.elementx.debug`, version `26.12.0` (`202612000`), and 16 KiB ZIP alignment. The APK contains the Matrix SDK native library for all four ABIs. Its SHA-256 is `292e272314314b8759c907133ce34285598219de2410c3ffb371da3c821ae580`.
 
+The media upload suite passed 29 tests with eight existing skips. An animated GIF regression test runs the real preprocessor and media sender with image compression enabled. It verifies the original bytes, MIME type, dimensions, and size at the Matrix timeline interface using a test double. Android delivery and recipient playback still need a device check.
+
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
