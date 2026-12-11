@@ -37,6 +37,7 @@
     <string name="screen_room_saved_stickers">Saved stickers</string>
     <string name="screen_room_create_saved_stickers_pack">Create a Saved stickers pack</string>
     <string name="screen_room_private_sticker_image_invalid">Choose a PNG, JPEG, WebP or GIF up to 8 MiB and at most 2048 pixels in each dimension.</string>
-    <string name="screen_room_edit_sticker_description">Edit sticker description</string>
+    <string name="screen_room_edit_sticker_details">Edit sticker details</string>
     <string name="screen_room_local_sticker_pack_title">%1$s (on this device)</string>
+    <string name="screen_room_sticker_associated_emoji">Associated emoji (optional)</string>
 </resources>

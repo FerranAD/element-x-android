@@ -21,6 +21,7 @@ internal fun encodePersonalStickers(stickers: List<PackSticker>): String = JsonA
         put("url", sticker.url)
         put("body", sticker.body)
         put("shortcode", sticker.shortcode)
+        sticker.associatedEmoji?.let { put("associatedEmoji", it) }
         sticker.info?.let { info ->
             put("info", buildJsonObject {
                 put("h", info.height)
@@ -47,6 +48,7 @@ internal fun decodePersonalStickers(value: String?): List<PackSticker> {
             shortcode = sticker.text("shortcode").orEmpty(),
             body = sticker.text("body").orEmpty(),
             url = url,
+            associatedEmoji = sticker.text("associatedEmoji"),
             info = (sticker["info"] as? JsonObject)?.let {
                 ImageInfo(
                     height = it.number("h"),

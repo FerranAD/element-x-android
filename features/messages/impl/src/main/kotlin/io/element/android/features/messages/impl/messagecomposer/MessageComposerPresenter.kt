@@ -441,7 +441,7 @@ class MessageComposerPresenter(
                 is MessageComposerEvent.RenamePersonalStickerPack,
                 is MessageComposerEvent.DeletePersonalStickerPack,
                 is MessageComposerEvent.AddPersonalPackSticker,
-                is MessageComposerEvent.DescribePersonalPackSticker,
+                is MessageComposerEvent.EditPersonalPackSticker,
                 is MessageComposerEvent.MovePersonalPackSticker,
                 is MessageComposerEvent.RemovePersonalPackSticker -> localCoroutineScope.launch {
                     runCatchingExceptions {
@@ -454,8 +454,8 @@ class MessageComposerPresenter(
                                     sessionPreferencesStore.addPersonalPackSticker(event.packId, event.sticker)
                                 }
                             }
-                            is MessageComposerEvent.DescribePersonalPackSticker -> {
-                                sessionPreferencesStore.describePersonalPackSticker(event.packId, event.url, event.description)
+                            is MessageComposerEvent.EditPersonalPackSticker -> {
+                                sessionPreferencesStore.editPersonalPackSticker(event.packId, event.url, event.description, event.associatedEmoji)
                             }
                             is MessageComposerEvent.MovePersonalPackSticker -> {
                                 sessionPreferencesStore.movePersonalPackSticker(event.packId, event.url, event.earlier)

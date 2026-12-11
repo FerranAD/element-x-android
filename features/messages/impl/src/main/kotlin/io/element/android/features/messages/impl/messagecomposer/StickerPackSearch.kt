@@ -33,4 +33,4 @@ internal fun List<PersonalStickerPack>.filterPersonalStickerPacks(query: String)
 }
 
 private fun PackSticker.matchesQuery(query: String): Boolean =
-    body.contains(query, ignoreCase = true) || shortcode.contains(query, ignoreCase = true)
+    body.contains(query, ignoreCase = true) || shortcode.contains(query, ignoreCase = true) || associatedEmoji?.contains(query) == true

@@ -217,10 +217,10 @@ class DefaultSessionPreferencesStore(
         }
     }
 
-    override suspend fun describePersonalPackSticker(id: String, url: String, description: String) {
+    override suspend fun editPersonalPackSticker(id: String, url: String, description: String, associatedEmoji: String) {
         store.edit { preferences ->
             val pack = preferences.readPersonalStickerPacks().firstOrNull { it.id == id } ?: return@edit
-            val updated = pack.describeSticker(url, description)
+            val updated = pack.editSticker(url, description, associatedEmoji)
             if (updated != pack) preferences[personalPackStickersKey(id)] = encodePersonalStickers(updated.stickers)
         }
     }

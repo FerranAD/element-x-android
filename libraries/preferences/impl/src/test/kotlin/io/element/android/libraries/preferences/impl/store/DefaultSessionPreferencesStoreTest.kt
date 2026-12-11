@@ -45,7 +45,7 @@ class DefaultSessionPreferencesStoreTest {
             info = ImageInfo(32, 64, "image/gif", 100, null, null, null),
         )
         val otherSticker = packSticker.copy(url = "mxc://example.org/other")
-        val describedSticker = otherSticker.copy(body = "A friendly wave")
+        val describedSticker = otherSticker.copy(body = "A friendly wave", associatedEmoji = "👋")
         val firstJob = Job()
         try {
             val store = DefaultSessionPreferencesStore(context, alice, CoroutineScope(firstJob + Dispatchers.IO))
@@ -60,7 +60,7 @@ class DefaultSessionPreferencesStoreTest {
             store.movePersonalPackSticker(pack.id, otherSticker.url, earlier = true)
             store.movePersonalPackSticker(pack.id, otherSticker.url, earlier = true)
             store.movePersonalPackSticker(pack.id, "mxc://example.org/missing", earlier = false)
-            store.describePersonalPackSticker(pack.id, otherSticker.url, "  A friendly wave  ")
+            store.editPersonalPackSticker(pack.id, otherSticker.url, "  A friendly wave  ", " 👋 ")
             store.renamePersonalStickerPack(pack.id, "Renamed pack")
             assertThat(store.personalStickerPacks().first()).containsExactly(pack.copy(name = "Renamed pack", stickers = listOf(describedSticker, packSticker)))
         } finally {

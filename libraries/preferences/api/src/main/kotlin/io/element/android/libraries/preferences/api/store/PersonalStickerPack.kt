@@ -8,10 +8,12 @@ import io.element.android.libraries.matrix.api.room.PackSticker
 
 /** A pack kept on this device for one Matrix account. */
 data class PersonalStickerPack(val id: String, val name: String, val stickers: List<PackSticker> = emptyList()) {
-    fun describeSticker(url: String, description: String): PersonalStickerPack {
+    fun editSticker(url: String, description: String, associatedEmoji: String): PersonalStickerPack {
         val body = description.trim()
         require(body.length <= 1024 && body.none(Char::isISOControl))
-        return copy(stickers = stickers.map { if (it.url == url) it.copy(body = body) else it })
+        val emoji = associatedEmoji.trim().takeIf(String::isNotEmpty)
+        require(emoji == null || (emoji.length <= 64 && emoji.none(Char::isISOControl)))
+        return copy(stickers = stickers.map { if (it.url == url) it.copy(body = body, associatedEmoji = emoji) else it })
     }
 
     fun moveSticker(url: String, earlier: Boolean): PersonalStickerPack {

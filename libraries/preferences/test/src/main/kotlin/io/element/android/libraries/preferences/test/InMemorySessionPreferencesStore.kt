@@ -174,8 +174,8 @@ class InMemorySessionPreferencesStore(
         }
     }
 
-    override suspend fun describePersonalPackSticker(id: String, url: String, description: String) {
-        personalPacks.update { packs -> packs.map { if (it.id == id) it.describeSticker(url, description) else it } }
+    override suspend fun editPersonalPackSticker(id: String, url: String, description: String, associatedEmoji: String) {
+        personalPacks.update { packs -> packs.map { if (it.id == id) it.editSticker(url, description, associatedEmoji) else it } }
     }
 
     override suspend fun movePersonalPackSticker(id: String, url: String, earlier: Boolean) {

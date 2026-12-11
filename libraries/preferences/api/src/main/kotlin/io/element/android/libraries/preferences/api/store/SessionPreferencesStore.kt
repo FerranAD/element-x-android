@@ -118,7 +118,7 @@ interface SessionPreferencesStore {
     suspend fun renamePersonalStickerPack(id: String, name: String)
     suspend fun deletePersonalStickerPack(id: String)
     suspend fun addPersonalPackSticker(id: String, sticker: PackSticker)
-    suspend fun describePersonalPackSticker(id: String, url: String, description: String)
+    suspend fun editPersonalPackSticker(id: String, url: String, description: String, associatedEmoji: String)
     suspend fun movePersonalPackSticker(id: String, url: String, earlier: Boolean)
     suspend fun removePersonalPackSticker(id: String, url: String)
 

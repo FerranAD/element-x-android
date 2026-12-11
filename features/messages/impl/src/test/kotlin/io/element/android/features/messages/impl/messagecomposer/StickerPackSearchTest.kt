@@ -42,10 +42,11 @@ class StickerPackSearchTest {
 
     @Test
     fun `personal pack search matches pack names and edited descriptions`() {
-        val edited = wave.copy(body = "Hello there")
+        val edited = wave.copy(body = "Hello there", associatedEmoji = "👋")
         val personal = PersonalStickerPack("personal", "My favourites", listOf(edited, cloud))
         assertThat(listOf(personal).filterPersonalStickerPacks("FAVOURITES")).containsExactly(personal)
         assertThat(listOf(personal).filterPersonalStickerPacks("HELLO")).containsExactly(personal.copy(stickers = listOf(edited)))
+        assertThat(listOf(personal).filterPersonalStickerPacks("👋")).containsExactly(personal.copy(stickers = listOf(edited)))
         assertThat(listOf(personal).filterPersonalStickerPacks("greeting")).isEmpty()
     }
 }

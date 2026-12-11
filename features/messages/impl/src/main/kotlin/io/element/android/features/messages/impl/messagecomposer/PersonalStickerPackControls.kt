@@ -88,8 +88,8 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
             },
             canPreviewStickers = state.canSendPackStickers,
             onPreviewSticker = { previewUrl = it.url },
-            onDescribeSticker = { target, sticker, description ->
-                state.eventSink(MessageComposerEvent.DescribePersonalPackSticker(target.id, sticker.url, description))
+            onEditSticker = { target, sticker, description, associatedEmoji ->
+                state.eventSink(MessageComposerEvent.EditPersonalPackSticker(target.id, sticker.url, description, associatedEmoji))
             },
             onMoveSticker = { target, sticker, earlier ->
                 state.eventSink(MessageComposerEvent.MovePersonalPackSticker(target.id, sticker.url, earlier))
@@ -150,19 +150,22 @@ private fun PersonalStickerPackEditor(
     onExport: () -> Unit = {},
     canPreviewStickers: Boolean = false,
     onPreviewSticker: (PackSticker) -> Unit = {},
-    onDescribeSticker: (PersonalStickerPack, PackSticker, String) -> Unit = { _, _, _ -> },
+    onEditSticker: (PersonalStickerPack, PackSticker, String, String) -> Unit = { _, _, _, _ -> },
     onMoveSticker: (PersonalStickerPack, PackSticker, Boolean) -> Unit = { _, _, _ -> },
     onRemoveSticker: (PersonalStickerPack, PackSticker) -> Unit = { _, _ -> },
 ) {
     var describingUrl by rememberSaveable(existingPack?.id) { mutableStateOf<String?>(null) }
     var description by rememberSaveable(existingPack?.id) { mutableStateOf("") }
+    var associatedEmoji by rememberSaveable(existingPack?.id) { mutableStateOf("") }
     val stickerToDescribe = existingPack?.stickers?.find { it.url == describingUrl }
     if (existingPack != null && stickerToDescribe != null) {
-        StickerDescriptionDialog(
+        StickerDetailsDialog(
             description = description,
             onDescriptionChange = { description = it.take(1024) },
+            associatedEmoji = associatedEmoji,
+            onAssociatedEmojiChange = { associatedEmoji = it.take(64) },
             onSave = {
-                onDescribeSticker(existingPack, stickerToDescribe, description)
+                onEditSticker(existingPack, stickerToDescribe, description, associatedEmoji)
                 describingUrl = null
             },
             onDismiss = { describingUrl = null },
@@ -206,11 +209,12 @@ private fun PersonalStickerPackEditor(
                                     ) { Text(sticker.body.ifBlank { sticker.shortcode }) }
                                     IconButton(onClick = {
                                         description = sticker.body
+                                    associatedEmoji = sticker.associatedEmoji.orEmpty()
                                         describingUrl = sticker.url
                                     }) {
                                         Icon(
                                             imageVector = CompoundIcons.Edit(),
-                                            contentDescription = stringResource(R.string.screen_room_edit_sticker_description),
+                                            contentDescription = stringResource(R.string.screen_room_edit_sticker_details),
                                         )
                                     }
                                 }
@@ -258,25 +262,38 @@ private fun PersonalStickerPackEditor(
 }
 
 @Composable
-private fun StickerDescriptionDialog(
+private fun StickerDetailsDialog(
     description: String,
     onDescriptionChange: (String) -> Unit,
+    associatedEmoji: String,
+    onAssociatedEmojiChange: (String) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.screen_room_edit_sticker_description)) },
+        title = { Text(stringResource(R.string.screen_room_edit_sticker_details)) },
         text = {
-            TextField(
-                value = description,
-                onValueChange = onDescriptionChange,
-                label = stringResource(CommonStrings.common_description),
-                singleLine = true,
-            )
+            Column {
+                TextField(
+                    value = description,
+                    onValueChange = onDescriptionChange,
+                    label = stringResource(CommonStrings.common_description),
+                    singleLine = true,
+                )
+                TextField(
+                    value = associatedEmoji,
+                    onValueChange = onAssociatedEmojiChange,
+                    label = stringResource(R.string.screen_room_sticker_associated_emoji),
+                    singleLine = true,
+                )
+            }
         },
         confirmButton = {
-            TextButton(enabled = description.trim().none(Char::isISOControl), onClick = onSave) {
+            TextButton(
+                enabled = description.trim().none(Char::isISOControl) && associatedEmoji.trim().none(Char::isISOControl),
+                onClick = onSave,
+            ) {
                 Text(stringResource(CommonStrings.action_save))
             }
         },
@@ -288,8 +305,8 @@ private fun StickerDescriptionDialog(
 
 @PreviewsDayNight
 @Composable
-internal fun StickerDescriptionDialogPreview() = ElementPreview {
-    StickerDescriptionDialog("A friendly wave", {}, {}, {})
+internal fun StickerDetailsDialogPreview() = ElementPreview {
+    StickerDetailsDialog("A friendly wave", {}, "👋", {}, {}, {})
 }
 
 @PreviewsDayNight

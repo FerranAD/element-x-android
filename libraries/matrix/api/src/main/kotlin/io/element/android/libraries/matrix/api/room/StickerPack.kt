@@ -25,4 +25,5 @@ data class PackSticker(
     val body: String,
     val url: String,
     val info: ImageInfo?,
+    val associatedEmoji: String? = null,
 )
