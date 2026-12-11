@@ -48,6 +48,7 @@ import okhttp3.HttpUrl
 internal fun ComposerGifTab(
     enabledEndpoint: String?,
     eventSink: (MessageComposerEvent) -> Unit,
+    autoplay: Boolean = false,
     catalogue: RemoteGifCatalogue = remember { RemoteGifCatalogue() },
 ) {
     var configuring by rememberSaveable { mutableStateOf(false) }
@@ -68,7 +69,13 @@ internal fun ComposerGifTab(
             }
         }
         if (endpoint != null) {
-            GifCatalogueResults(endpoint, catalogue) { eventSink(MessageComposerEvent.PreviewRemoteGif(endpoint.toString(), it)) }
+            GifCatalogueResults(
+                endpoint = endpoint,
+                catalogue = catalogue,
+                autoplay = autoplay,
+                onAutoplayChange = { eventSink(MessageComposerEvent.SetGifThumbnailAutoplay(it)) },
+                onPreview = { eventSink(MessageComposerEvent.PreviewRemoteGif(endpoint.toString(), it)) },
+            )
         }
     }
     if (configuring) {
@@ -114,7 +121,13 @@ private fun GifCatalogueConsentDialog(onDismiss: () -> Unit, onEnable: (HttpUrl)
 }
 
 @Composable
-private fun GifCatalogueResults(endpoint: HttpUrl, catalogue: RemoteGifCatalogue, onPreview: (ByteArray) -> Unit) {
+private fun GifCatalogueResults(
+    endpoint: HttpUrl,
+    catalogue: RemoteGifCatalogue,
+    autoplay: Boolean,
+    onAutoplayChange: (Boolean) -> Unit,
+    onPreview: (ByteArray) -> Unit,
+) {
     var query by rememberSaveable(endpoint.toString()) { mutableStateOf("") }
     var items by remember(endpoint, query) { mutableStateOf(emptyList<RemoteGif>()) }
     var nextCursor by remember(endpoint, query) { mutableStateOf<String?>(null) }
@@ -155,12 +168,17 @@ private fun GifCatalogueResults(endpoint: HttpUrl, catalogue: RemoteGifCatalogue
     )
     val listState = rememberLazyListState()
     LazyColumn(state = listState) {
+        item {
+            TextButton(onClick = { onAutoplayChange(!autoplay) }) {
+                Text(stringResource(if (autoplay) R.string.screen_room_pause_gif_thumbnails else R.string.screen_room_play_gif_thumbnails))
+            }
+        }
         items(items, key = RemoteGif::id) { gif ->
             val visible by remember(listState, gif.id) {
                 derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == gif.id } }
             }
             TextButton(onClick = { selected = gif }, enabled = selected == null) {
-                if (gif.hasThumbnail) {
+                if (autoplay && gif.hasThumbnail) {
                     Box(Modifier.size(56.dp)) {
                         if (visible) GifResultThumbnail(catalogue, endpoint, gif)
                     }

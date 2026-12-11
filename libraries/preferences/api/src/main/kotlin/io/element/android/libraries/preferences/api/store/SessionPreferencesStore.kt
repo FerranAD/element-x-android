@@ -107,6 +107,9 @@ interface SessionPreferencesStore {
     suspend fun resetRoomOrganisation()
 
     /** Recently queued shared sticker media URLs, most recent first. */
+    fun gifThumbnailAutoplay(): Flow<Boolean>
+    suspend fun setGifThumbnailAutoplay(enabled: Boolean)
+
     fun gifCatalogueEndpoint(): Flow<String?>
 
     /** A non-null URL records consent for this exact catalogue. Null disables online GIFs. */

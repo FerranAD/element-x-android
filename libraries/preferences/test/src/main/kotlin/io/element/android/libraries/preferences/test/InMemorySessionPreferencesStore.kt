@@ -40,6 +40,7 @@ class InMemorySessionPreferencesStore(
     private val showLowPriorityUnreadCount = MutableStateFlow(true)
     private val lowPriorityRoomsExpanded = MutableStateFlow(false)
     private val personalPacks = MutableStateFlow(emptyList<PersonalStickerPack>())
+    private val gifThumbnailAutoplay = MutableStateFlow(true)
     private val gifCatalogueEndpoint = MutableStateFlow<String?>(null)
     private val favouriteStickerUrls = MutableStateFlow(emptyList<String>())
     private val recentStickerUrls = MutableStateFlow(emptyList<String>())
@@ -134,6 +135,12 @@ class InMemorySessionPreferencesStore(
         setShowLowPriorityUnreadCount(true)
     }
 
+    override fun gifThumbnailAutoplay(): Flow<Boolean> = gifThumbnailAutoplay
+
+    override suspend fun setGifThumbnailAutoplay(enabled: Boolean) {
+        gifThumbnailAutoplay.value = enabled
+    }
+
     override fun gifCatalogueEndpoint(): Flow<String?> = gifCatalogueEndpoint
 
     override suspend fun setGifCatalogueEndpoint(endpoint: String?) {
@@ -196,6 +203,7 @@ class InMemorySessionPreferencesStore(
     }
 
     override suspend fun clear() {
+        gifThumbnailAutoplay.value = true
         gifCatalogueEndpoint.value = null
         personalPacks.value = emptyList()
         favouriteStickerUrls.value = emptyList()

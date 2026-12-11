@@ -62,6 +62,7 @@ class ComposerStickerTabTest : RobolectricTest() {
     @Test
     fun `online GIF browsing contacts the selected catalogue only after consent`() = runAndroidComposeUiTest {
         val requests = AtomicInteger()
+        val autoplayChanges = mutableListOf<Boolean>()
         val catalogue = RemoteGifCatalogue(
             OkHttpClient.Builder().addInterceptor { chain ->
                 requests.incrementAndGet()
@@ -70,7 +71,7 @@ class ComposerStickerTabTest : RobolectricTest() {
                     .protocol(Protocol.HTTP_1_1)
                     .code(200)
                     .message("Test response")
-                    .body("""{"items":[{"id":"wave","title":"A waving cat"}]}""".toResponseBody("application/json".toMediaType()))
+                    .body("""{"items":[{"id":"wave","title":"A waving cat","has_thumbnail":true}]}""".toResponseBody("application/json".toMediaType()))
                     .build()
             }.build(),
         )
@@ -83,6 +84,9 @@ class ComposerStickerTabTest : RobolectricTest() {
                     if (event is MessageComposerEvent.ConfigureGifCatalogue) {
                         changes.add(event.endpoint)
                         endpoint.value = event.endpoint
+                    }
+                    if (event is MessageComposerEvent.SetGifThumbnailAutoplay) {
+                        autoplayChanges.add(event.enabled)
                     }
                 },
                 catalogue = catalogue,
@@ -97,10 +101,12 @@ class ComposerStickerTabTest : RobolectricTest() {
 
         onNode(enable and hasAnyAncestor(isDialog())).performClick()
         waitUntil(timeoutMillis = 5_000) { requests.get() > 0 }
+        onNodeWithText("Play GIF thumbnails").performClick()
         onNodeWithText("Disable online GIFs").performClick()
         runOnIdle {
             assertThat(requests.get()).isEqualTo(1)
             assertThat(changes).containsExactly("https://example.org/catalogue", null).inOrder()
+            assertThat(autoplayChanges).containsExactly(true)
         }
     }
 

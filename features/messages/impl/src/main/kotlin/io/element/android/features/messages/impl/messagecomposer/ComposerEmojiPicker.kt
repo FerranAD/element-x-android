@@ -117,7 +117,7 @@ internal fun ComposerEmojiPicker(
                 when (selectedTab) {
                     0 -> ComposerEmojiTab(sheetState, state.eventSink, emojiPickerRenderer)
                     1 -> ComposerStickerTab(state)
-                    2 -> ComposerGifTab(state.gifCatalogueEndpoint, state.eventSink)
+                    2 -> ComposerGifTab(state.gifCatalogueEndpoint, state.eventSink, autoplay = state.gifThumbnailAutoplay)
                 }
             }
         }

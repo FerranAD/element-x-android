@@ -29,7 +29,7 @@ class DefaultSessionPreferencesStoreTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun `GIF catalogue consent survives reopening and stays isolated by account and homeserver`() = runTest {
+    fun `GIF catalogue consent and autoplay survive reopening and stay isolated by account and homeserver`() = runTest {
         val filesDir = temporaryFolder.newFolder()
         val context = mockk<Context>()
         every { context.applicationContext } returns context
@@ -42,6 +42,8 @@ class DefaultSessionPreferencesStoreTest {
             val store = DefaultSessionPreferencesStore(context, alice, CoroutineScope(firstJob + Dispatchers.IO))
             assertThat(store.gifCatalogueEndpoint().first()).isNull()
             store.setGifCatalogueEndpoint(endpoint)
+            assertThat(store.gifThumbnailAutoplay().first()).isTrue()
+            store.setGifThumbnailAutoplay(false)
         } finally {
             firstJob.cancelAndJoin()
         }
@@ -53,6 +55,8 @@ class DefaultSessionPreferencesStoreTest {
             val other = DefaultSessionPreferencesStore(context, UserId("@alice:example.net"), scope)
             assertThat(reopened.gifCatalogueEndpoint().first()).isEqualTo(endpoint)
             assertThat(other.gifCatalogueEndpoint().first()).isNull()
+            assertThat(reopened.gifThumbnailAutoplay().first()).isFalse()
+            assertThat(other.gifThumbnailAutoplay().first()).isTrue()
             reopened.setGifCatalogueEndpoint(null)
             assertThat(reopened.gifCatalogueEndpoint().first()).isNull()
         } finally {

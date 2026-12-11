@@ -278,6 +278,11 @@ class MessageComposerPresenter(
         } else {
             null
         }
+        val gifThumbnailAutoplay = if (gifCatalogueEndpoint != null) {
+            remember { sessionPreferencesStore.gifThumbnailAutoplay() }.collectAsState(initial = false).value
+        } else {
+            false
+        }
         val favouriteStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted == false) {
             remember { sessionPreferencesStore.favouriteStickerUrls() }.collectAsState(initial = emptyList()).value
         } else {
@@ -389,6 +394,17 @@ class MessageComposerPresenter(
                 }
                 MessageComposerEvent.ClearRecentStickers -> localCoroutineScope.launch {
                     runCatchingExceptions { sessionPreferencesStore.clearRecentStickers() }
+                }
+                is MessageComposerEvent.SetGifThumbnailAutoplay -> {
+                    if (showEmojiPicker && gifCatalogueEndpoint != null) {
+                        localCoroutineScope.launch {
+                            runCatchingExceptions {
+                                sessionPreferencesStore.setGifThumbnailAutoplay(event.enabled)
+                            }.onFailure {
+                                snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_gif_catalogue_settings_failed))
+                            }
+                        }
+                    }
                 }
                 is MessageComposerEvent.ConfigureGifCatalogue -> {
                     if (showEmojiPicker) {
@@ -912,6 +928,7 @@ class MessageComposerPresenter(
             canChangeStickerPackSubscriptions = room.canChangeStickerPackSubscriptions,
             isChangingStickerPackSubscription = isChangingStickerPackSubscription,
             gifCatalogueEndpoint = gifCatalogueEndpoint,
+            gifThumbnailAutoplay = gifThumbnailAutoplay,
             favouriteStickerUrls = favouriteStickerUrls,
             recentStickerUrls = recentStickerUrls,
         )
