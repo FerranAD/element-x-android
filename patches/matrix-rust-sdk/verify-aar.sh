@@ -37,4 +37,16 @@ if ! grep -Fq 'setImagePackEnabledGlobally(java.lang.String, java.lang.String, b
     exit 1
 fi
 
+subscription_symbol=uniffi_matrix_sdk_ffi_checksum_method_client_set_image_pack_enabled_globally
+for abi in "$@"; do
+    unzip -p "$aar" "jni/$abi/libmatrix_sdk_ffi.so" > "$scratch/libmatrix_sdk_ffi.so"
+    if ! readelf --dyn-syms --wide "$scratch/libmatrix_sdk_ffi.so" | awk -v symbol="$subscription_symbol" '
+        $4 == "FUNC" && $7 != "UND" && $8 == symbol { found = 1 }
+        END { exit !found }
+    '; then
+        echo "The SDK native library for $abi does not expose the image pack subscription binding" >&2
+        exit 1
+    fi
+done
+
 printf 'Verified favourite order and image pack subscription bindings and native libraries for %s\n' "$*"
