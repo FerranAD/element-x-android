@@ -23,10 +23,16 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -80,6 +86,9 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                 }
                 val recentStickers = remember(available, state.recentStickerUrls) { state.recentStickerUrls.mapNotNull(available::get) }
                 val favouriteStickers = remember(available, state.favouriteStickerUrls) { state.favouriteStickerUrls.mapNotNull(available::get) }
+                var selectedRoomId by rememberSaveable { mutableStateOf<String?>(null) }
+                var selectedStateKey by rememberSaveable { mutableStateOf<String?>(null) }
+                val selectedPack = packs.data.firstOrNull { it.roomId.value == selectedRoomId && it.stateKey == selectedStateKey }
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(64.dp),
                     contentPadding = PaddingValues(8.dp),
@@ -90,13 +99,21 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.screen_room_sticker_favourites_hint), style = ElementTheme.typography.fontBodySmRegular)
                     }
-                    if (favouriteStickers.isNotEmpty()) {
+                    if (packs.data.size > 1 || selectedPack != null) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            StickerPackMenu(packs.data, selectedPack) { pack ->
+                                selectedRoomId = pack?.roomId?.value
+                                selectedStateKey = pack?.stateKey
+                            }
+                        }
+                    }
+                    if (selectedPack == null && favouriteStickers.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(R.string.screen_room_favourite_stickers), style = ElementTheme.typography.fontBodyMdMedium)
                         }
                         stickerItems(favouriteStickers, state)
                     }
-                    if (recentStickers.isNotEmpty()) {
+                    if (selectedPack == null && recentStickers.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(stringResource(R.string.screen_room_recent_stickers))
@@ -107,7 +124,7 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                         }
                         stickerItems(recentStickers, state)
                     }
-                    packs.data.forEach { pack ->
+                    (selectedPack?.let(::listOf) ?: packs.data).forEach { pack ->
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column {
                                 Text(
@@ -123,6 +140,32 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
             }
         }
         is AsyncAction.Confirming -> Unit
+    }
+}
+
+@Composable
+private fun StickerPackMenu(packs: List<StickerPack>, selectedPack: StickerPack?, onSelect: (StickerPack?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val allPacks = stringResource(R.string.screen_room_all_sticker_packs)
+    val unnamed = stringResource(R.string.screen_room_sticker_pack_unnamed)
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(
+                if (selectedPack == null) allPacks else selectedPack.displayName ?: unnamed,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text(allPacks) }, onClick = {
+                expanded = false
+                onSelect(null)
+            })
+            packs.forEach { pack ->
+                DropdownMenuItem(text = { Text(pack.displayName ?: unnamed) }, onClick = {
+                    expanded = false
+                    onSelect(pack)
+                })
+            }
+        }
     }
 }
 
@@ -173,6 +216,9 @@ internal class ComposerStickerTabPreviewProvider : PreviewParameterProvider<Mess
         openTabState.copy(stickerPacks = AsyncAction.Loading),
         openTabState.copy(stickerPacks = AsyncAction.Failure(IllegalStateException())),
         openTabState.copy(canSendPackStickers = false),
+        openTabState.copy(
+            stickerPacks = AsyncAction.Success(listOf(pack, pack.copy(stateKey = "greetings", displayName = "Greetings"))),
+        ),
     )
 }
 
