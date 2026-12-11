@@ -1,6 +1,6 @@
 # Fork releases
 
-The [fork release workflow](../.github/workflows/fork-release.yml) builds and tests the universal F-Droid APK with the patched Matrix SDK. Signing and publication use the `fork-release` GitHub Actions environment. Configure it with required reviewers and restrict deployment to `develop` and `enhanced-v*` tags. Restrict creation and updates of these tags to release maintainers. Keep the signing secrets scoped to that environment.
+The [fork release workflow](../.github/workflows/fork-release.yml) builds and tests the universal F-Droid APK with the patched Matrix SDK. The build job uploads an unsigned APK. Signing and publication use the `fork-release` GitHub Actions environment. Configure it with required reviewers and restrict deployment to `develop` and `enhanced-v*` tags. Restrict creation and updates of these tags to release maintainers. Keep the signing secrets scoped to that environment.
 
 Generate the dedicated key on a trusted machine. The following command prompts for the keystore password. Keep encrypted backups of the keystore and retain the password separately. Losing the signing key can prevent installed copies from receiving updates.
 

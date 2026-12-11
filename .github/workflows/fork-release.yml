@@ -11,6 +11,7 @@ on:
       - 'patches/matrix-rust-sdk/**'
       - 'tools/release/verify-fork-apk.sh'
       - 'plugins/src/main/kotlin/Versions.kt'
+      - 'app/build.gradle.kts'
   workflow_dispatch:
     inputs:
       tag:
@@ -100,7 +101,7 @@ jobs:
       - name: Test and build the universal release APK
         run: |
           tools/release/check_no_nightly_sdk.sh
-          ./gradlew --no-daemon -PusePatchedFavouriteOrderForRelease=true \
+          ./gradlew --no-daemon -PusePatchedFavouriteOrderForRelease=true -PforkUnsignedRelease=true \
             :app:lintFdroidRelease :app:testFdroidDebugUnitTest \
             :features:home:impl:testDebugUnitTest :features:preferences:impl:testDebugUnitTest \
             :features:messages:impl:testDebugUnitTest \
@@ -108,7 +109,7 @@ jobs:
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: fork-apk-for-signing
-          path: app/build/outputs/apk/fdroid/release/app-fdroid-universal-release.apk
+          path: app/build/outputs/apk/fdroid/release/app-fdroid-universal-release-unsigned.apk
           if-no-files-found: error
 
   publish:
@@ -152,7 +153,7 @@ jobs:
           apk=element-x-enhanced-universal.apk
           "$build_tools/apksigner" sign --ks "$keystore" --ks-key-alias "$RELEASE_KEY_ALIAS" \
             --ks-pass env:RELEASE_STORE_PASSWORD --key-pass env:RELEASE_KEY_PASSWORD \
-            --v4-signing-enabled false --out "$apk" app-fdroid-universal-release.apk
+            --v4-signing-enabled false --out "$apk" app-fdroid-universal-release-unsigned.apk
           tools/release/verify-fork-apk.sh "$apk" "$build_tools" "$VERSION_NAME" "$VERSION_CODE" "$RELEASE_CERT_SHA256"
           sha256sum "$apk" > SHA256SUMS
           printf '%s\n' "${RELEASE_CERT_SHA256,,}" > signing-certificate-sha256.txt

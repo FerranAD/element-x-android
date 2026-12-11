@@ -133,7 +133,11 @@ android {
                 "login_redirect_scheme",
                 oAuthRedirectSchemeBase,
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (providers.gradleProperty("forkUnsignedRelease").orNull == "true") {
+                null
+            } else {
+                signingConfigs.getByName("debug")
+            }
 
             optimization {
                 enable = true
