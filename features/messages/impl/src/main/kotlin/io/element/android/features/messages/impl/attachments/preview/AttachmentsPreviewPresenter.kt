@@ -47,6 +47,7 @@ import io.element.android.libraries.mediaupload.api.MediaOptimizationConfigProvi
 import io.element.android.libraries.mediaupload.api.MediaSenderFactory
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
 import io.element.android.libraries.mediaupload.api.allFiles
+import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.rememberMarkdownTextEditorState
@@ -75,6 +76,7 @@ class AttachmentsPreviewPresenter(
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
     private val dispatchers: CoroutineDispatchers,
     private val mediaOptimizationConfigProvider: MediaOptimizationConfigProvider,
+    private val sessionPreferencesStore: SessionPreferencesStore,
 ) : Presenter<AttachmentsPreviewState> {
     @AssistedFactory
     interface Factory {
@@ -547,6 +549,11 @@ class AttachmentsPreviewPresenter(
         }
     }.fold(
         onSuccess = {
+            attachments.filterIsInstance<Attachment.Media>().mapNotNull { it.catalogueGif }.forEach { gif ->
+                runCatchingExceptions {
+                    sessionPreferencesStore.recordRecentCatalogueGif(gif.endpoint, gif.id, gif.title)
+                }.onFailure { Timber.w("Could not save recent GIF") }
+            }
             mediaUploadInfos.forEach { mediaUploadInfo -> cleanUp(mediaUploadInfo) }
             sendActionState.value = SendActionState.Done
             onDoneListener()

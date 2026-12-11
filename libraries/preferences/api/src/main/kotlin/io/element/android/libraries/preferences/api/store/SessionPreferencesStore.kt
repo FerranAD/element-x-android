@@ -107,6 +107,10 @@ interface SessionPreferencesStore {
     suspend fun resetRoomOrganisation()
 
     /** Recently queued shared sticker media URLs, most recent first. */
+    fun recentCatalogueGifs(endpoint: String): Flow<Map<String, String>>
+    suspend fun recordRecentCatalogueGif(endpoint: String, id: String, title: String)
+    suspend fun clearRecentCatalogueGifs(endpoint: String)
+
     fun favouriteCatalogueGifs(endpoint: String): Flow<Map<String, String>>
     suspend fun toggleFavouriteCatalogueGif(endpoint: String, id: String, title: String)
 

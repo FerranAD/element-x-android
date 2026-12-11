@@ -58,6 +58,7 @@ class DefaultSessionPreferencesStore(
     private val lowPriorityRoomsExpanded = booleanPreferencesKey("lowPriorityRoomsExpanded")
     private val personalStickerPacks = stringSetPreferencesKey("personalStickerPacks")
     private val gifThumbnailAutoplay = booleanPreferencesKey("gifThumbnailAutoplay")
+    private val recentCatalogueGifs = stringPreferencesKey("recentCatalogueGifs")
     private val favouriteCatalogueGifs = stringPreferencesKey("favouriteCatalogueGifs")
     private val gifCatalogueEndpoint = stringPreferencesKey("gifCatalogueEndpoint")
     private val favouriteStickerUrls = stringPreferencesKey("favouriteStickerUrls")
@@ -144,21 +145,41 @@ class DefaultSessionPreferencesStore(
         }
     }
 
+    override fun recentCatalogueGifs(endpoint: String): Flow<Map<String, String>> = store.data.map { preferences ->
+        if (preferences[gifCatalogueEndpoint] == endpoint) preferences[recentCatalogueGifs].toGifEntries() else emptyMap()
+    }
+
+    override suspend fun recordRecentCatalogueGif(endpoint: String, id: String, title: String) {
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,80}")) && title.length in 1..160 && title.none(Char::isISOControl))
+        store.edit { preferences ->
+            if (preferences[gifCatalogueEndpoint] != endpoint) return@edit
+            val previous = preferences[recentCatalogueGifs].toGifEntries()
+            preferences[recentCatalogueGifs] = (mapOf(id to title) + (previous - id)).entries.take(24)
+                .joinToString("\n") { (gifId, name) -> "$gifId\t$name" }
+        }
+    }
+
+    override suspend fun clearRecentCatalogueGifs(endpoint: String) {
+        store.edit { preferences ->
+            if (preferences[gifCatalogueEndpoint] == endpoint) preferences.remove(recentCatalogueGifs)
+        }
+    }
+
     override fun favouriteCatalogueGifs(endpoint: String): Flow<Map<String, String>> = store.data.map { preferences ->
-        if (preferences[gifCatalogueEndpoint] == endpoint) preferences[favouriteCatalogueGifs].toGifFavourites() else emptyMap()
+        if (preferences[gifCatalogueEndpoint] == endpoint) preferences[favouriteCatalogueGifs].toGifEntries() else emptyMap()
     }
 
     override suspend fun toggleFavouriteCatalogueGif(endpoint: String, id: String, title: String) {
         require(id.matches(Regex("[A-Za-z0-9_-]{1,80}")) && title.length in 1..160 && title.none(Char::isISOControl))
         store.edit { preferences ->
             if (preferences[gifCatalogueEndpoint] != endpoint) return@edit
-            val previous = preferences[favouriteCatalogueGifs].toGifFavourites()
+            val previous = preferences[favouriteCatalogueGifs].toGifEntries()
             val updated = if (id in previous) previous - id else previous + (id to title)
             preferences[favouriteCatalogueGifs] = updated.entries.toList().takeLast(50).joinToString("\n") { (id, title) -> "$id\t$title" }
         }
     }
 
-    private fun String?.toGifFavourites(): Map<String, String> =
+    private fun String?.toGifEntries(): Map<String, String> =
         this?.lineSequence()?.filter { '\t' in it }?.associate { it.substringBefore('\t') to it.substringAfter('\t') }.orEmpty()
 
     override fun gifThumbnailAutoplay(): Flow<Boolean> = store.data.map { it[gifThumbnailAutoplay] ?: true }
@@ -169,7 +190,10 @@ class DefaultSessionPreferencesStore(
 
     override suspend fun setGifCatalogueEndpoint(endpoint: String?) {
         store.edit { preferences ->
-            if (preferences[gifCatalogueEndpoint] != endpoint) preferences.remove(favouriteCatalogueGifs)
+            if (preferences[gifCatalogueEndpoint] != endpoint) {
+                preferences.remove(favouriteCatalogueGifs)
+                preferences.remove(recentCatalogueGifs)
+            }
             if (endpoint == null) preferences.remove(gifCatalogueEndpoint) else preferences[gifCatalogueEndpoint] = endpoint
         }
     }

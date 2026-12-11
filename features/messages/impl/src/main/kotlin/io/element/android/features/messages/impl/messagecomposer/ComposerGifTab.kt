@@ -33,6 +33,7 @@ import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import io.element.android.features.messages.impl.R
+import io.element.android.features.messages.impl.attachments.CatalogueGifReference
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -50,6 +51,7 @@ internal fun ComposerGifTab(
     eventSink: (MessageComposerEvent) -> Unit,
     autoplay: Boolean = false,
     favourites: Map<String, String> = emptyMap(),
+    recents: Map<String, String> = emptyMap(),
     catalogue: RemoteGifCatalogue = remember { RemoteGifCatalogue() },
 ) {
     var configuring by rememberSaveable { mutableStateOf(false) }
@@ -77,7 +79,11 @@ internal fun ComposerGifTab(
                 favourites = favourites,
                 onFavouriteClick = { gif -> eventSink(MessageComposerEvent.ToggleFavouriteCatalogueGif(endpoint.toString(), gif.id, gif.title)) },
                 onAutoplayChange = { eventSink(MessageComposerEvent.SetGifThumbnailAutoplay(it)) },
-                onPreview = { eventSink(MessageComposerEvent.PreviewRemoteGif(endpoint.toString(), it)) },
+                recents = recents,
+                onClearRecents = { eventSink(MessageComposerEvent.ClearRecentCatalogueGifs(endpoint.toString())) },
+                onPreview = { gif, bytes ->
+                    eventSink(MessageComposerEvent.PreviewRemoteGif(CatalogueGifReference(endpoint.toString(), gif.id, gif.title), bytes))
+                },
             )
         }
     }
@@ -131,9 +137,12 @@ private fun GifCatalogueResults(
     onAutoplayChange: (Boolean) -> Unit,
     favourites: Map<String, String>,
     onFavouriteClick: (RemoteGif) -> Unit,
-    onPreview: (ByteArray) -> Unit,
+    recents: Map<String, String>,
+    onClearRecents: () -> Unit,
+    onPreview: (RemoteGif, ByteArray) -> Unit,
 ) {
-    var showFavourites by rememberSaveable(endpoint.toString()) { mutableStateOf(false) }
+    var section by rememberSaveable(endpoint.toString()) { mutableStateOf(GifSection.Catalogue) }
+    val browsingCatalogue = section == GifSection.Catalogue
     var query by rememberSaveable(endpoint.toString()) { mutableStateOf("") }
     var items by remember(endpoint, query) { mutableStateOf(emptyList<RemoteGif>()) }
     var nextCursor by remember(endpoint, query) { mutableStateOf<String?>(null) }
@@ -144,8 +153,8 @@ private fun GifCatalogueResults(
     var selected by remember(endpoint) { mutableStateOf<RemoteGif?>(null) }
     var downloadError by remember(endpoint) { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(endpoint, query, requestedCursor, retry, showFavourites) {
-        if (showFavourites) return@LaunchedEffect
+    LaunchedEffect(endpoint, query, requestedCursor, retry, section) {
+        if (!browsingCatalogue) return@LaunchedEffect
         loading = true
         error = null
         if (requestedCursor == null && retry == 0) delay(300)
@@ -161,12 +170,12 @@ private fun GifCatalogueResults(
         val gif = selected ?: return@LaunchedEffect
         downloadError = null
         runCatchingExceptions { catalogue.download(endpoint, gif) }
-            .onSuccess(onPreview)
+            .onSuccess { onPreview(gif, it) }
             .onFailure { downloadError = it.gifError() }
         selected = null
     }
 
-    if (!showFavourites) {
+    if (browsingCatalogue) {
         TextField(
             value = query,
             onValueChange = { query = it.take(100) },
@@ -175,10 +184,10 @@ private fun GifCatalogueResults(
             singleLine = true,
         )
     }
-    val displayedItems = if (showFavourites) {
-        favourites.map { (id, title) -> items.firstOrNull { it.id == id } ?: RemoteGif(id, title) }
-    } else {
-        items
+    val displayedItems = when (section) {
+        GifSection.Catalogue -> items
+        GifSection.Favourites -> favourites.map { (id, title) -> items.firstOrNull { it.id == id } ?: RemoteGif(id, title) }
+        GifSection.Recents -> recents.map { (id, title) -> items.firstOrNull { it.id == id } ?: RemoteGif(id, title) }
     }
     val listState = rememberLazyListState()
     LazyColumn(state = listState) {
@@ -188,8 +197,13 @@ private fun GifCatalogueResults(
             }
         }
         item {
-            TextButton(onClick = { showFavourites = !showFavourites }) {
-                Text(stringResource(if (showFavourites) R.string.screen_room_show_all_gifs else R.string.screen_room_show_favourite_gifs))
+            Row {
+                GifSection.entries.filterNot { it == section }.forEach { option ->
+                    TextButton(onClick = { section = option }) { Text(stringResource(option.label)) }
+                }
+            }
+            if (section == GifSection.Recents && recents.isNotEmpty()) {
+                TextButton(onClick = onClearRecents) { Text(stringResource(R.string.screen_room_clear_gif_history)) }
             }
         }
         items(displayedItems, key = RemoteGif::id) { gif ->
@@ -212,12 +226,14 @@ private fun GifCatalogueResults(
         }
         item {
             downloadError?.let { Text(stringResource(it)) }
-            if (loading || selected != null) {
+            if ((browsingCatalogue && loading) || selected != null) {
                 CircularProgressIndicator()
             }
             val searchError = error
-            if (showFavourites) {
-                if (displayedItems.isEmpty()) Text(stringResource(R.string.screen_room_no_favourite_gifs))
+            if (!browsingCatalogue) {
+                if (displayedItems.isEmpty()) {
+                    Text(stringResource(if (section == GifSection.Favourites) R.string.screen_room_no_favourite_gifs else R.string.screen_room_no_recent_gifs))
+                }
             } else if (searchError != null) {
                 Text(stringResource(searchError))
                 TextButton(onClick = { retry++ }) { Text(stringResource(CommonStrings.action_retry)) }
@@ -229,6 +245,12 @@ private fun GifCatalogueResults(
             }
         }
     }
+}
+
+private enum class GifSection(val label: Int) {
+    Catalogue(R.string.screen_room_show_all_gifs),
+    Favourites(R.string.screen_room_show_favourite_gifs),
+    Recents(R.string.screen_room_show_recent_gifs),
 }
 
 @Composable

@@ -39,6 +39,7 @@ import io.element.android.features.messages.api.timeline.TextPillificator
 import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.attachments.Attachment
+import io.element.android.features.messages.impl.attachments.CatalogueGifReference
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEditor
 import io.element.android.features.messages.impl.draft.ComposerDraftService
@@ -279,6 +280,13 @@ class MessageComposerPresenter(
         } else {
             null
         }
+        val recentCatalogueGifs = if (gifCatalogueEndpoint != null) {
+            key(gifCatalogueEndpoint) {
+                remember { sessionPreferencesStore.recentCatalogueGifs(gifCatalogueEndpoint) }.collectAsState(initial = emptyMap()).value
+            }
+        } else {
+            emptyMap()
+        }
         val favouriteCatalogueGifs = if (gifCatalogueEndpoint != null) {
             key(gifCatalogueEndpoint) {
                 remember { sessionPreferencesStore.favouriteCatalogueGifs(gifCatalogueEndpoint) }.collectAsState(initial = emptyMap()).value
@@ -437,15 +445,27 @@ class MessageComposerPresenter(
                         }
                     }
                 }
+                is MessageComposerEvent.ClearRecentCatalogueGifs -> {
+                    if (showEmojiPicker && gifCatalogueEndpoint == event.endpoint) {
+                        localCoroutineScope.launch {
+                            runCatchingExceptions {
+                                sessionPreferencesStore.clearRecentCatalogueGifs(event.endpoint)
+                            }.onFailure {
+                                snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_gif_catalogue_settings_failed))
+                            }
+                        }
+                    }
+                }
                 is MessageComposerEvent.PreviewRemoteGif -> {
-                    if (showEmojiPicker && gifCatalogueEndpoint == event.endpoint && room.info().isEncrypted != null) {
+                    if (showEmojiPicker && gifCatalogueEndpoint == event.reference.endpoint && room.info().isEncrypted != null) {
                         localCoroutineScope.launch {
                             val opened = previewValidatedImage(
                                 requiredMimeType = MimeTypes.Gif,
                                 canPreview = {
                                     showEmojiPicker && room.info().isEncrypted != null &&
-                                        sessionPreferencesStore.gifCatalogueEndpoint().first() == event.endpoint
+                                        sessionPreferencesStore.gifCatalogueEndpoint().first() == event.reference.endpoint
                                 },
+                                catalogueGif = event.reference,
                             ) {
                                 event.bytes.inputStream().use(privateStickerImageValidator::stage)
                             }
@@ -948,6 +968,7 @@ class MessageComposerPresenter(
             isChangingStickerPackSubscription = isChangingStickerPackSubscription,
             gifCatalogueEndpoint = gifCatalogueEndpoint,
             favouriteCatalogueGifs = favouriteCatalogueGifs,
+            recentCatalogueGifs = recentCatalogueGifs,
             gifThumbnailAutoplay = gifThumbnailAutoplay,
             favouriteStickerUrls = favouriteStickerUrls,
             recentStickerUrls = recentStickerUrls,
@@ -1173,6 +1194,7 @@ class MessageComposerPresenter(
     private suspend fun previewValidatedImage(
         requiredMimeType: String?,
         canPreview: suspend () -> Boolean,
+        catalogueGif: CatalogueGifReference? = null,
         stageImage: () -> PrivateStickerImageValidator.StagedImage,
     ): Boolean {
         var stagedImage: PrivateStickerImageValidator.StagedImage? = null
@@ -1185,7 +1207,7 @@ class MessageComposerPresenter(
                     createLocalMedia(image.uri, image.mimeType)
                 }
                 if (canPreview()) {
-                    val attachment = Attachment.Media(localMedia, sendAsFile = false)
+                    val attachment = Attachment.Media(localMedia, sendAsFile = false, catalogueGif = catalogueGif)
                     val reply = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
                     navigator.navigateToPreviewAttachments(persistentListOf(attachment), reply)
                     openedPreview = true

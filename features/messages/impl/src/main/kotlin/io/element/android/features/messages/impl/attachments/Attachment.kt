@@ -23,5 +23,9 @@ sealed interface Attachment : Parcelable {
         // / best-fit preset rather than an additional size-reduction optimization pass.
         // See https://github.com/element-hq/element-x-android/issues/6365
         val sendAsFile: Boolean = false,
+        val catalogueGif: CatalogueGifReference? = null,
     ) : Attachment
 }
+
+@Parcelize
+data class CatalogueGifReference(val endpoint: String, val id: String, val title: String) : Parcelable

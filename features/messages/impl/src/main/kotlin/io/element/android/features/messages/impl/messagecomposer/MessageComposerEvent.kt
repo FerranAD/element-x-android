@@ -9,6 +9,7 @@
 package io.element.android.features.messages.impl.messagecomposer
 
 import android.net.Uri
+import io.element.android.features.messages.impl.attachments.CatalogueGifReference
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEdits
 import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.StickerPack
@@ -33,7 +34,8 @@ sealed interface MessageComposerEvent {
     data class SetGifThumbnailAutoplay(val enabled: Boolean) : MessageComposerEvent
     data class ToggleFavouriteCatalogueGif(val endpoint: String, val id: String, val title: String) : MessageComposerEvent
     data class ConfigureGifCatalogue(val endpoint: String?) : MessageComposerEvent
-    class PreviewRemoteGif(val endpoint: String, val bytes: ByteArray) : MessageComposerEvent
+    data class ClearRecentCatalogueGifs(val endpoint: String) : MessageComposerEvent
+    class PreviewRemoteGif(val reference: CatalogueGifReference, val bytes: ByteArray) : MessageComposerEvent
     data object ChoosePrivateStickerImage : MessageComposerEvent
     data class CreatePersonalStickerPack(val name: String) : MessageComposerEvent
     data class RenamePersonalStickerPack(val pack: PersonalStickerPack, val name: String) : MessageComposerEvent

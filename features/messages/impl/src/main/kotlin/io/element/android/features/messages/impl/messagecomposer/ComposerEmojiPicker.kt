@@ -122,6 +122,7 @@ internal fun ComposerEmojiPicker(
                         state.eventSink,
                         autoplay = state.gifThumbnailAutoplay,
                         favourites = state.favouriteCatalogueGifs,
+                        recents = state.recentCatalogueGifs,
                     )
                 }
             }

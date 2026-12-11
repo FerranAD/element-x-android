@@ -56,7 +56,9 @@ import io.element.android.libraries.mediaviewer.api.anApkMediaInfo
 import io.element.android.libraries.mediaviewer.api.anImageMediaInfo
 import io.element.android.libraries.mediaviewer.api.local.LocalMedia
 import io.element.android.libraries.mediaviewer.test.viewer.aLocalMedia
+import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.awaitLastSequentialItem
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
@@ -74,6 +76,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -112,8 +115,13 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         )
         val onDoneListener = lambdaRecorder<Unit> { }
         val mediaPreProcessor = FakeMediaPreProcessor()
+        val gif = CatalogueGifReference("https://example.org/catalogue", "cat", "A cat")
+        val preferences = InMemorySessionPreferencesStore().apply { setGifCatalogueEndpoint(gif.endpoint) }
+        val attachments = listOf(Attachment.Media(aLocalMedia(uri = mockMediaUrl), catalogueGif = gif))
         val presenter = createAttachmentsPreviewPresenter(
             room = room,
+            attachments = attachments,
+            sessionPreferencesStore = preferences,
             mediaPreProcessor = mediaPreProcessor,
             onDoneListener = { onDoneListener() },
         )
@@ -128,6 +136,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             assertThat(awaitItem().sendActionState).isEqualTo(SendActionState.Sending.Uploading(listOf(mediaUploadInfo)))
             assertThat(awaitItem().sendActionState).isEqualTo(SendActionState.Done)
             sendFileResult.assertions().isCalledOnce()
+            assertThat(preferences.recentCatalogueGifs(gif.endpoint).first()).containsExactly("cat", "A cat")
             onDoneListener.assertions().isCalledOnce()
             assertThat(mediaPreProcessor.cleanUpCallCount).isEqualTo(1)
         }
@@ -416,7 +425,15 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
                 sendFileLambda = sendFileResult
             },
         )
-        val presenter = createAttachmentsPreviewPresenter(room = room, onDoneListener = onDoneListenerResult)
+        val gif = CatalogueGifReference("https://example.org/catalogue", "cat", "A cat")
+        val preferences = InMemorySessionPreferencesStore().apply { setGifCatalogueEndpoint(gif.endpoint) }
+        val attachments = listOf(Attachment.Media(aLocalMedia(uri = mockMediaUrl), catalogueGif = gif))
+        val presenter = createAttachmentsPreviewPresenter(
+            room = room,
+            attachments = attachments,
+            sessionPreferencesStore = preferences,
+            onDoneListener = onDoneListenerResult,
+        )
         presenter.test {
             skipItems(1)
             val initialState = awaitItem()
@@ -428,6 +445,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             val failureState = awaitItem()
             assertThat(failureState.sendActionState).isEqualTo(SendActionState.Failure(failure, listOf(mediaUploadInfo)))
             sendFileResult.assertions().isCalledOnce()
+            assertThat(preferences.recentCatalogueGifs(gif.endpoint).first()).isEmpty()
             failureState.eventSink(AttachmentsPreviewEvent.CancelAndClearSendState)
             val clearedState = awaitLastSequentialItem()
             assertThat(clearedState.sendActionState).isEqualTo(SendActionState.Sending.ReadyToUpload(listOf(mediaUploadInfo)))
@@ -975,6 +993,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
                 Result.failure(IllegalStateException("Check test values"))
             }
         },
+        sessionPreferencesStore: SessionPreferencesStore = InMemorySessionPreferencesStore(),
         videoCompressionPresetSelector: VideoCompressionPresetSelector = VideoCompressionPresetSelector(),
     ): AttachmentsPreviewPresenter {
         return AttachmentsPreviewPresenter(
@@ -1000,6 +1019,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             timelineMode = timelineMode,
             inReplyToEventId = null,
             mediaOptimizationConfigProvider = mediaOptimizationConfigProvider,
+            sessionPreferencesStore = sessionPreferencesStore,
         )
     }
 

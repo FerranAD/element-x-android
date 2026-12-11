@@ -41,6 +41,7 @@ class InMemorySessionPreferencesStore(
     private val lowPriorityRoomsExpanded = MutableStateFlow(false)
     private val personalPacks = MutableStateFlow(emptyList<PersonalStickerPack>())
     private val gifThumbnailAutoplay = MutableStateFlow(true)
+    private val recentCatalogueGifs = MutableStateFlow(emptyMap<String, String>())
     private val favouriteCatalogueGifs = MutableStateFlow(emptyMap<String, String>())
     private val gifCatalogueEndpoint = MutableStateFlow<String?>(null)
     private val favouriteStickerUrls = MutableStateFlow(emptyList<String>())
@@ -142,6 +143,18 @@ class InMemorySessionPreferencesStore(
         gifThumbnailAutoplay.value = enabled
     }
 
+    override fun recentCatalogueGifs(endpoint: String): Flow<Map<String, String>> = recentCatalogueGifs
+
+    override suspend fun recordRecentCatalogueGif(endpoint: String, id: String, title: String) {
+        if (gifCatalogueEndpoint.value == endpoint) {
+            recentCatalogueGifs.update { mapOf(id to title) + (it - id) }
+        }
+    }
+
+    override suspend fun clearRecentCatalogueGifs(endpoint: String) {
+        if (gifCatalogueEndpoint.value == endpoint) recentCatalogueGifs.value = emptyMap()
+    }
+
     override fun favouriteCatalogueGifs(endpoint: String): Flow<Map<String, String>> = favouriteCatalogueGifs
 
     override suspend fun toggleFavouriteCatalogueGif(endpoint: String, id: String, title: String) {
@@ -153,7 +166,10 @@ class InMemorySessionPreferencesStore(
     override fun gifCatalogueEndpoint(): Flow<String?> = gifCatalogueEndpoint
 
     override suspend fun setGifCatalogueEndpoint(endpoint: String?) {
-        if (gifCatalogueEndpoint.value != endpoint) favouriteCatalogueGifs.value = emptyMap()
+        if (gifCatalogueEndpoint.value != endpoint) {
+            favouriteCatalogueGifs.value = emptyMap()
+            recentCatalogueGifs.value = emptyMap()
+        }
         gifCatalogueEndpoint.value = endpoint
     }
 

@@ -45,6 +45,9 @@ class DefaultSessionPreferencesStoreTest {
             assertThat(store.gifThumbnailAutoplay().first()).isTrue()
             store.setGifThumbnailAutoplay(false)
             store.toggleFavouriteCatalogueGif(endpoint, "cat", "A cat")
+            store.recordRecentCatalogueGif(endpoint, "cat", "A cat")
+            store.recordRecentCatalogueGif(endpoint, "dog", "A dog")
+            store.recordRecentCatalogueGif(endpoint, "cat", "Another cat")
         } finally {
             firstJob.cancelAndJoin()
         }
@@ -60,6 +63,10 @@ class DefaultSessionPreferencesStoreTest {
             assertThat(other.gifThumbnailAutoplay().first()).isTrue()
             assertThat(reopened.favouriteCatalogueGifs(endpoint).first()).containsExactly("cat", "A cat")
             assertThat(other.favouriteCatalogueGifs(endpoint).first()).isEmpty()
+            assertThat(reopened.recentCatalogueGifs(endpoint).first()).containsExactly("cat", "Another cat", "dog", "A dog").inOrder()
+            assertThat(other.recentCatalogueGifs(endpoint).first()).isEmpty()
+            reopened.clearRecentCatalogueGifs(endpoint)
+            assertThat(reopened.recentCatalogueGifs(endpoint).first()).isEmpty()
             assertThat(reopened.favouriteCatalogueGifs("https://elsewhere.example.org").first()).isEmpty()
             reopened.toggleFavouriteCatalogueGif(endpoint, "cat", "A cat")
             assertThat(reopened.favouriteCatalogueGifs(endpoint).first()).isEmpty()

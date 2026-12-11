@@ -88,4 +88,7 @@
     <string name="screen_room_no_favourite_gifs">No favourite GIFs yet</string>
     <string name="screen_room_favourite_gif">Favourite</string>
     <string name="screen_room_unfavourite_gif">Unfavourite</string>
+    <string name="screen_room_show_recent_gifs">Recently sent GIFs</string>
+    <string name="screen_room_no_recent_gifs">No recently sent GIFs yet</string>
+    <string name="screen_room_clear_gif_history">Clear GIF history</string>
 </resources>
