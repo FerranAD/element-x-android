@@ -31,6 +31,10 @@ All 100 selected composer tests passed after adding tests for private sticker im
 
 On `4fb64c05db`, the full messages debug unit suite passed 704 tests with one skipped timeline prefetch test. This run includes the composer handoff of the validated private sticker image to the attachment preview. The on-device handoff and encrypted upload remain open.
 
+On `eb43953050`, the full messages debug unit suite passed 721 tests with one skip. The PNG and animated GIF Synapse fixtures passed the room-pack lifecycle checks with a second account. The same source built a universal F-Droid debug APK with application ID `com.github.ferranad.elementx.debug`, version `26.12.0` (`202612000`), and all four supported ABIs. The debug signature and 16 KiB ZIP alignment verified. The APK SHA-256 is `35f083a48dc062673fa95aa5f116d54409fcfa395ba8a9d47411d1c6400c187b`.
+
+The API 36 software emulator reached package service startup but did not complete boot. Its system watchdog reported a blocked main thread, and both installation attempts returned `device is still booting`. The two-account fixture started successfully in Android mode. APK installation and the on-device room-pack scenario remain unverified.
+
 GitHub returned HTTP 403 for a build-only dispatch of the fork release workflow. The current integration could read workflow metadata but lacked permission to dispatch it.
 
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
