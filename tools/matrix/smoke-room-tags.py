@@ -19,6 +19,7 @@ from urllib.request import Request, urlopen
 parser = argparse.ArgumentParser(description='Verify Matrix room tags against disposable local Synapse.')
 parser.add_argument('--android', metavar='ADB_SERIAL', help='Keep the fixture running for Android UI verification.')
 parser.add_argument('--stickers', action='store_true', help='Seed a shared Matrix sticker pack for smoke testing.')
+parser.add_argument('--animated-sticker', action='store_true', help='Use the bundled animated GIF for the sticker smoke test.')
 parser.add_argument('--port', type=int, default=18008, help='Loopback port for the disposable homeserver.')
 options = parser.parse_args()
 if not 1 <= options.port <= 65535:
@@ -50,18 +51,29 @@ def request(method, path, body=None, token=None):
         return json.load(result)
 
 def seed_sticker_pack(room_path, token):
-    image = base64.b64decode(
-        'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKUlEQVR4nO3NQQkAAAgEsGtlR0OLKXwIg/2X6jkVgUAgEAgEAoFA8CVYKzn8W+dAUMcAAAAASUVORK5CYII='
-    )
+    if options.animated_sticker:
+        asset = Path(__file__).resolve().parents[2] / 'libraries/mediaupload/impl/src/test/assets/animated_gif.gif'
+        image = asset.read_bytes()
+        if image[:6] not in (b'GIF87a', b'GIF89a'):
+            raise RuntimeError('Fetch the animated GIF fixture with Git LFS before running this test.')
+        width = int.from_bytes(image[6:8], 'little')
+        height = int.from_bytes(image[8:10], 'little')
+        mime_type = 'image/gif'
+    else:
+        image = base64.b64decode(
+            'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKUlEQVR4nO3NQQkAAAgEsGtlR0OLKXwIg/2X6jkVgUAgEAgEAoFA8CVYKzn8W+dAUMcAAAAASUVORK5CYII='
+        )
+        width, height = 32, 32
+        mime_type = 'image/png'
     upload = Request(
         f'{homeserver_url}/_matrix/media/v3/upload',
         data=image,
-        headers={'Authorization': f'Bearer {token}', 'Content-Type': 'image/png'},
+        headers={'Authorization': f'Bearer {token}', 'Content-Type': mime_type},
         method='POST',
     )
     with urlopen(upload, timeout=12) as result:
         uri = json.load(result)['content_uri']
-    sticker = {'body': 'Smoke sticker', 'url': uri, 'info': {'mimetype': 'image/png', 'w': 32, 'h': 32, 'size': len(image)}}
+    sticker = {'body': 'Smoke sticker', 'url': uri, 'info': {'mimetype': mime_type, 'w': width, 'h': height, 'size': len(image)}}
     pack = {'pack': {'display_name': 'Smoke pack', 'usage': ['sticker']}, 'images': {'smoke': sticker}}
     state_path = f'{room_path}/state/m.room.image_pack/smoke'
     request('PUT', state_path, pack, token)
@@ -149,7 +161,7 @@ trusted_key_servers: []
         request('DELETE', f'{tag_paths[2]}/m.lowpriority', token=writer)
         assert request('GET', tag_paths[2], token=reader)['tags'] == {}
         print('Two-device Synapse smoke passed. Both favourite orders and low priority synced, push rules stayed the same, and low priority was removed.')
-        if options.stickers:
+        if options.stickers or options.animated_sticker:
             sticker_room = request('POST', '/v3/createRoom', {'name': 'Sticker smoke room'}, writer)['room_id']
             sticker_room_path = f'/v3/rooms/{quote_segment(sticker_room)}'
             state_path, pack, sticker, image = seed_sticker_pack(sticker_room_path, writer)
@@ -182,7 +194,7 @@ trusted_key_servers: []
             try:
                 print(f'Sign in at {homeserver_url} as room-tags-smoke.')
                 print('Commands: password (focus the password field first), swap, message, exit.')
-                if options.stickers:
+                if options.stickers or options.animated_sticker:
                     print('Open Sticker smoke room and send Smoke sticker from Smoke pack. Enter sticker to verify the event.')
                 orders = [0.1, 0.2]
                 commands = map(str.strip, sys.stdin)
@@ -195,7 +207,7 @@ trusted_key_servers: []
                         )
                         if injected.returncode:
                             print('Could not enter the test password on Android.')
-                    elif command == 'sticker' and options.stickers:
+                    elif command == 'sticker' and (options.stickers or options.animated_sticker):
                         if received_sticker(sticker_room, checkpoint, sticker, reader):
                             print('Verified the Android sticker event and its media metadata on the second device.')
                         else:
