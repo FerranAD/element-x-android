@@ -52,3 +52,5 @@ On `b4a025842d`, `:app:testFdroidDebugUnitTest` and `:app:lintFdroidDebug` compl
 The patched SDK completed its Android ARM64 build with the `small-release-stripped` profile. The native output is AArch64 ELF64 with 16 KiB load segment alignment. It exports the image-pack subscription method and UniFFI checksum, and the generated main Kotlin binding matches the existing patched x86_64 binding. The ARM64 library SHA-256 is `fc3261aa315ff8534127d9b9af9f586b111f811ecda4daa1c615043b0001a66a`. The remaining native targets must finish before the universal AAR can be verified.
 
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
+
+GitHub accepted the [release workflow dispatch](https://github.com/FerranAD/element-x-android/actions/runs/48828523983) at `b4a025842d`. Source and version validation passed. All four hosted native SDK jobs started compiling. A successful APK build, signature verification, and release asset download still need to be recorded.
