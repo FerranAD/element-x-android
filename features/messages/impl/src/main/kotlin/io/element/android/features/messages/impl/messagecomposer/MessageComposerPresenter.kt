@@ -237,6 +237,11 @@ class MessageComposerPresenter(
         }
 
         var stickerPacks by remember(showEmojiPicker) { mutableStateOf<AsyncAction<List<StickerPack>>>(AsyncAction.Uninitialized) }
+        val personalStickerPacks = if (showEmojiPicker) {
+            remember { sessionPreferencesStore.personalStickerPacks() }.collectAsState(initial = emptyList()).value
+        } else {
+            emptyList()
+        }
         var isSendingSticker by remember { mutableStateOf(false) }
         var isChangingStickerPackSubscription by remember { mutableStateOf(false) }
         val favouriteStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted == false) {
@@ -355,6 +360,20 @@ class MessageComposerPresenter(
                     if (showEmojiPicker && room.info().isEncrypted == true) {
                         showEmojiPicker = false
                         privateStickerImagePicker.launch()
+                    }
+                }
+                is MessageComposerEvent.CreatePersonalStickerPack,
+                is MessageComposerEvent.RenamePersonalStickerPack,
+                is MessageComposerEvent.DeletePersonalStickerPack -> localCoroutineScope.launch {
+                    runCatchingExceptions {
+                        when (event) {
+                            is MessageComposerEvent.CreatePersonalStickerPack -> sessionPreferencesStore.createPersonalStickerPack(event.name)
+                            is MessageComposerEvent.RenamePersonalStickerPack -> sessionPreferencesStore.renamePersonalStickerPack(event.pack.id, event.name)
+                            is MessageComposerEvent.DeletePersonalStickerPack -> sessionPreferencesStore.deletePersonalStickerPack(event.pack.id)
+                            else -> error("Expected a personal pack edit")
+                        }
+                    }.onFailure {
+                        snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_personal_pack_edit_failed))
                     }
                 }
                 MessageComposerEvent.LoadStickerPacks -> {
@@ -555,6 +574,7 @@ class MessageComposerPresenter(
             slashCommandAction = slashCommandAction.value,
             eventSink = ::handleEvent,
             stickerPacks = stickerPacks,
+            personalStickerPacks = personalStickerPacks,
             canChoosePrivateStickerImage = roomInfo.isEncrypted == true,
             canSendPackStickers = roomInfo.isEncrypted == false,
             isSendingSticker = isSendingSticker,

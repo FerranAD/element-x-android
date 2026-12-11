@@ -21,4 +21,10 @@
     <string name="screen_room_search_stickers">Search stickers</string>
     <string name="screen_room_no_matching_stickers">No matching stickers</string>
     <string name="screen_room_preview_sticker">Preview sticker</string>
+    <string name="screen_room_personal_sticker_packs">Personal sticker packs</string>
+    <string name="screen_room_personal_sticker_packs_local">These packs are stored on this device for your account.</string>
+    <string name="screen_room_create_personal_sticker_pack">Create pack</string>
+    <string name="screen_room_personal_sticker_pack_name">Pack name</string>
+    <string name="screen_room_delete_personal_sticker_pack">Delete %1$s?</string>
+    <string name="screen_room_personal_pack_edit_failed">Could not save your sticker packs. Try again.</string>
 </resources>

@@ -11,6 +11,7 @@ package io.element.android.features.messages.impl.messagecomposer
 import android.net.Uri
 import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.StickerPack
+import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.Suggestion
@@ -28,6 +29,9 @@ sealed interface MessageComposerEvent {
     data class ToggleFavouriteSticker(val sticker: PackSticker) : MessageComposerEvent
     data object ClearRecentStickers : MessageComposerEvent
     data object ChoosePrivateStickerImage : MessageComposerEvent
+    data class CreatePersonalStickerPack(val name: String) : MessageComposerEvent
+    data class RenamePersonalStickerPack(val pack: PersonalStickerPack, val name: String) : MessageComposerEvent
+    data class DeletePersonalStickerPack(val pack: PersonalStickerPack) : MessageComposerEvent
     data object LoadStickerPacks : MessageComposerEvent
     data class ToggleStickerPackSubscription(val pack: StickerPack) : MessageComposerEvent
     data class SendSticker(val sticker: PackSticker) : MessageComposerEvent

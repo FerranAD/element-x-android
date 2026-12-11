@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.preferences.test
 
+import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +38,7 @@ class InMemorySessionPreferencesStore(
     private val collapseLowPriorityByDefault = MutableStateFlow(true)
     private val showLowPriorityUnreadCount = MutableStateFlow(true)
     private val lowPriorityRoomsExpanded = MutableStateFlow(false)
+    private val personalPacks = MutableStateFlow(emptyList<PersonalStickerPack>())
     private val favouriteStickerUrls = MutableStateFlow(emptyList<String>())
     private val recentStickerUrls = MutableStateFlow(emptyList<String>())
     var clearCallCount = 0
@@ -150,7 +152,23 @@ class InMemorySessionPreferencesStore(
         }
     }
 
+    override fun personalStickerPacks(): Flow<List<PersonalStickerPack>> = personalPacks
+
+    override suspend fun createPersonalStickerPack(name: String) {
+        val pack = PersonalStickerPack(java.util.UUID.randomUUID().toString(), name.trim())
+        personalPacks.update { it + pack }
+    }
+
+    override suspend fun renamePersonalStickerPack(id: String, name: String) {
+        personalPacks.update { packs -> packs.map { if (it.id == id) it.copy(name = name.trim()) else it } }
+    }
+
+    override suspend fun deletePersonalStickerPack(id: String) {
+        personalPacks.update { packs -> packs.filterNot { it.id == id } }
+    }
+
     override suspend fun clear() {
+        personalPacks.value = emptyList()
         favouriteStickerUrls.value = emptyList()
         clearRecentStickers()
         resetRoomOrganisation()

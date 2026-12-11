@@ -27,7 +27,7 @@ class DefaultSessionPreferencesStoreTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun `sticker history survives reopening and stays isolated by account`() = runTest {
+    fun `sticker history and personal packs survive reopening and stay isolated by account`() = runTest {
         val filesDir = temporaryFolder.newFolder()
         val context = mockk<Context>()
         every { context.applicationContext } returns context
@@ -41,6 +41,11 @@ class DefaultSessionPreferencesStoreTest {
             val store = DefaultSessionPreferencesStore(context, alice, CoroutineScope(firstJob + Dispatchers.IO))
             store.recordRecentSticker(sticker)
             store.toggleFavouriteSticker(sticker)
+            store.createPersonalStickerPack("  First name  ")
+            val pack = store.personalStickerPacks().first().single()
+            assertThat(pack.name).isEqualTo("First name")
+            store.renamePersonalStickerPack(pack.id, "Renamed pack")
+            assertThat(store.personalStickerPacks().first()).containsExactly(pack.copy(name = "Renamed pack"))
         } finally {
             firstJob.cancelAndJoin()
         }
@@ -54,6 +59,11 @@ class DefaultSessionPreferencesStoreTest {
             assertThat(reopened.favouriteStickerUrls().first()).containsExactly(sticker)
             assertThat(other.recentStickerUrls().first()).isEmpty()
             assertThat(other.favouriteStickerUrls().first()).isEmpty()
+            assertThat(other.personalStickerPacks().first()).isEmpty()
+            val pack = reopened.personalStickerPacks().first().single()
+            assertThat(pack.name).isEqualTo("Renamed pack")
+            reopened.deletePersonalStickerPack(pack.id)
+            assertThat(reopened.personalStickerPacks().first()).isEmpty()
         } finally {
             secondJob.cancelAndJoin()
         }

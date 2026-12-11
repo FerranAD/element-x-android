@@ -63,6 +63,14 @@ import io.element.android.libraries.ui.strings.CommonStrings
 
 @Composable
 internal fun ComposerStickerTab(state: MessageComposerState) {
+    Column {
+        PersonalStickerPackControls(state)
+        SharedStickerPacks(state)
+    }
+}
+
+@Composable
+private fun SharedStickerPacks(state: MessageComposerState) {
     if (!state.canSendPackStickers) {
         Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.screen_room_stickers_require_unencrypted_room))

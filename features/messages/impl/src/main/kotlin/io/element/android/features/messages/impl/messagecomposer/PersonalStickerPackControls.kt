@@ -1,0 +1,149 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+package io.element.android.features.messages.impl.messagecomposer
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.element.android.features.messages.impl.R
+import io.element.android.libraries.designsystem.preview.ElementPreview
+import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.theme.components.TextField
+import io.element.android.libraries.preferences.api.store.PersonalStickerPack
+import io.element.android.libraries.ui.strings.CommonStrings
+
+@Composable
+internal fun PersonalStickerPackControls(state: MessageComposerState) {
+    var managing by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var name by rememberSaveable { mutableStateOf("") }
+    TextButton(onClick = { managing = true }) { Text(stringResource(R.string.screen_room_personal_sticker_packs)) }
+    if (!managing) return
+
+    val pack = state.personalStickerPacks.find { it.id == editingId }
+    val closeEditor = { editing = false }
+    if (editing) {
+        PersonalStickerPackEditor(
+            name = name,
+            onNameChange = { name = it },
+            existingPack = pack,
+            onSave = {
+                if (editingId == null) {
+                    state.eventSink(MessageComposerEvent.CreatePersonalStickerPack(name))
+                } else if (pack != null) {
+                    state.eventSink(MessageComposerEvent.RenamePersonalStickerPack(pack, name))
+                }
+                closeEditor()
+            },
+            onDelete = { target ->
+                state.eventSink(MessageComposerEvent.DeletePersonalStickerPack(target))
+                closeEditor()
+            },
+            onDismiss = closeEditor,
+        )
+    } else {
+        AlertDialog(
+            onDismissRequest = { managing = false },
+            title = { Text(stringResource(R.string.screen_room_personal_sticker_packs)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.screen_room_personal_sticker_packs_local))
+                    LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
+                        items(state.personalStickerPacks, key = PersonalStickerPack::id) { current ->
+                            TextButton(onClick = {
+                                editingId = current.id
+                                name = current.name
+                                editing = true
+                            }) { Text(current.name) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = state.personalStickerPacks.size < 32,
+                    onClick = {
+                        editingId = null
+                        name = ""
+                        editing = true
+                    },
+                ) { Text(stringResource(R.string.screen_room_create_personal_sticker_pack)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { managing = false }) { Text(stringResource(CommonStrings.action_close)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun PersonalStickerPackEditor(
+    name: String,
+    onNameChange: (String) -> Unit,
+    existingPack: PersonalStickerPack?,
+    onSave: () -> Unit,
+    onDelete: (PersonalStickerPack) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
+    if (confirmingDelete && existingPack != null) {
+        AlertDialog(
+            onDismissRequest = { confirmingDelete = false },
+            title = { Text(stringResource(R.string.screen_room_delete_personal_sticker_pack, existingPack.name)) },
+            confirmButton = {
+                TextButton(onClick = { onDelete(existingPack) }) { Text(stringResource(CommonStrings.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDelete = false }) { Text(stringResource(CommonStrings.action_cancel)) }
+            },
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.screen_room_personal_sticker_pack_name)) },
+        text = {
+            Column {
+                TextField(
+                    value = name,
+                    onValueChange = { onNameChange(it.take(80)) },
+                    label = stringResource(R.string.screen_room_personal_sticker_pack_name),
+                    singleLine = true,
+                )
+                if (existingPack != null) {
+                    TextButton(onClick = { confirmingDelete = true }) { Text(stringResource(CommonStrings.action_delete)) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && name.none(Char::isISOControl),
+                onClick = onSave,
+            ) { Text(stringResource(CommonStrings.action_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
+        },
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun PersonalStickerPackEditorPreview() = ElementPreview {
+    PersonalStickerPackEditor("My stickers", {}, PersonalStickerPack("pack", "My stickers"), {}, {}, {})
+}

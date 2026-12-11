@@ -14,18 +14,21 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import io.element.android.libraries.androidutils.file.safeDelete
 import io.element.android.libraries.androidutils.hash.hash
 import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.io.File
+import java.util.UUID
 
 class DefaultSessionPreferencesStore(
     context: Context,
@@ -51,6 +54,7 @@ class DefaultSessionPreferencesStore(
     private val collapseLowPriorityByDefault = booleanPreferencesKey("collapseLowPriorityByDefault")
     private val showLowPriorityUnreadCount = booleanPreferencesKey("showLowPriorityUnreadCount")
     private val lowPriorityRoomsExpanded = booleanPreferencesKey("lowPriorityRoomsExpanded")
+    private val personalStickerPacks = stringSetPreferencesKey("personalStickerPacks")
     private val favouriteStickerUrls = stringPreferencesKey("favouriteStickerUrls")
     private val recentStickerUrls = stringPreferencesKey("recentStickerUrls")
     private val compressMediaPreset = stringPreferencesKey("compressMediaPreset")
@@ -163,6 +167,52 @@ class DefaultSessionPreferencesStore(
             val updated = if (url in favourites) favourites - url else (listOf(url) + favourites).take(100)
             if (updated.isEmpty()) preferences.remove(favouriteStickerUrls) else preferences[favouriteStickerUrls] = updated.joinToString("\n")
         }
+    }
+
+    override fun personalStickerPacks(): Flow<List<PersonalStickerPack>> = store.data.map { preferences ->
+        preferences.readPersonalStickerPacks().sortedBy { it.name.lowercase() }
+    }
+
+    override suspend fun createPersonalStickerPack(name: String) {
+        val trimmedName = validatePackName(name)
+        store.edit { preferences ->
+            val packs = preferences.readPersonalStickerPacks()
+            check(packs.size < 32)
+            val pack = PersonalStickerPack(UUID.randomUUID().toString(), trimmedName)
+            preferences[personalStickerPacks] = (packs + pack).map { "${it.id}\n${it.name}" }.toSet()
+        }
+    }
+
+    override suspend fun renamePersonalStickerPack(id: String, name: String) {
+        val trimmedName = validatePackName(name)
+        store.edit { preferences ->
+            preferences[personalStickerPacks] = preferences.readPersonalStickerPacks().map {
+                val pack = if (it.id == id) it.copy(name = trimmedName) else it
+                "${pack.id}\n${pack.name}"
+            }.toSet()
+        }
+    }
+
+    override suspend fun deletePersonalStickerPack(id: String) {
+        store.edit { preferences ->
+            preferences[personalStickerPacks] = preferences[personalStickerPacks].orEmpty().filterNot {
+                it.substringBefore('\n') == id
+            }.toSet()
+        }
+    }
+
+    private fun Preferences.readPersonalStickerPacks(): List<PersonalStickerPack> =
+        this[personalStickerPacks].orEmpty().mapNotNull { record ->
+            val separator = record.indexOf('\n')
+            if (separator <= 0 || separator == record.lastIndex) {
+                null
+            } else {
+                PersonalStickerPack(record.substring(0, separator), record.substring(separator + 1))
+            }
+        }
+
+    private fun validatePackName(name: String): String = name.trim().also {
+        require(it.length in 1..80 && it.none(Char::isISOControl))
     }
 
     override suspend fun clear() {

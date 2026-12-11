@@ -112,6 +112,11 @@ interface SessionPreferencesStore {
     fun favouriteStickerUrls(): Flow<List<String>>
     suspend fun toggleFavouriteSticker(url: String)
 
+    fun personalStickerPacks(): Flow<List<PersonalStickerPack>>
+    suspend fun createPersonalStickerPack(name: String)
+    suspend fun renamePersonalStickerPack(id: String, name: String)
+    suspend fun deletePersonalStickerPack(id: String)
+
     /** Erases every preference of this session, so they all fall back to their defaults. */
     suspend fun clear()
 }
