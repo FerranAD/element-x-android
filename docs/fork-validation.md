@@ -54,3 +54,5 @@ The patched SDK completed its Android ARM64 build with the `small-release-stripp
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
 
 GitHub accepted the [release workflow dispatch](https://github.com/FerranAD/element-x-android/actions/runs/48828523983) at `b4a025842d`. Source and version validation passed. All four hosted native SDK jobs started compiling. A successful APK build, signature verification, and release asset download still need to be recorded.
+
+The updated AAR verifier passed a two-ABI fixture containing the new ARM64 library, the previously built patched x86_64 library, and its compiled Kotlin bindings. All generated ARM64 Kotlin binding files matched the corresponding files used for the x86_64 build. The verifier checked the ELF architecture, both sticker subscription exports, and 16 KiB load segment alignment on both libraries. The universal build still needs to produce and verify the four-ABI package.
