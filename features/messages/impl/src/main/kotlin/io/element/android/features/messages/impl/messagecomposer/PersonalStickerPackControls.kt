@@ -5,6 +5,7 @@
 package io.element.android.features.messages.impl.messagecomposer
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +24,7 @@ import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextField
+import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.libraries.ui.strings.CommonStrings
 
@@ -53,6 +55,15 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
             onDelete = { target ->
                 state.eventSink(MessageComposerEvent.DeletePersonalStickerPack(target))
                 closeEditor()
+            },
+            canSendStickers = state.canSendPackStickers && !state.isSendingSticker,
+            onSendSticker = {
+                managing = false
+                closeEditor()
+                state.eventSink(MessageComposerEvent.SendSticker(it))
+            },
+            onRemoveSticker = { target, sticker ->
+                state.eventSink(MessageComposerEvent.RemovePersonalPackSticker(target.id, sticker.url))
             },
             onDismiss = closeEditor,
         )
@@ -99,6 +110,9 @@ private fun PersonalStickerPackEditor(
     onSave: () -> Unit,
     onDelete: (PersonalStickerPack) -> Unit,
     onDismiss: () -> Unit,
+    canSendStickers: Boolean = false,
+    onSendSticker: (PackSticker) -> Unit = {},
+    onRemoveSticker: (PersonalStickerPack, PackSticker) -> Unit = { _, _ -> },
 ) {
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     if (confirmingDelete && existingPack != null) {
@@ -126,6 +140,20 @@ private fun PersonalStickerPackEditor(
                     singleLine = true,
                 )
                 if (existingPack != null) {
+                    LazyColumn(modifier = Modifier.heightIn(max = 160.dp)) {
+                        items(existingPack.stickers, key = PackSticker::url) { sticker ->
+                            Row {
+                                TextButton(
+                                    enabled = canSendStickers,
+                                    onClick = { onSendSticker(sticker) },
+                                    modifier = Modifier.weight(1f),
+                                ) { Text(sticker.body.ifBlank { sticker.shortcode }) }
+                                TextButton(onClick = { onRemoveSticker(existingPack, sticker) }) {
+                                    Text(stringResource(CommonStrings.action_remove))
+                                }
+                            }
+                        }
+                    }
                     TextButton(onClick = { confirmingDelete = true }) { Text(stringResource(CommonStrings.action_delete)) }
                 }
             }

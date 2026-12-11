@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.preferences.api.store
 
+import io.element.android.libraries.matrix.api.room.PackSticker
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -116,6 +117,8 @@ interface SessionPreferencesStore {
     suspend fun createPersonalStickerPack(name: String)
     suspend fun renamePersonalStickerPack(id: String, name: String)
     suspend fun deletePersonalStickerPack(id: String)
+    suspend fun addPersonalPackSticker(id: String, sticker: PackSticker)
+    suspend fun removePersonalPackSticker(id: String, url: String)
 
     /** Erases every preference of this session, so they all fall back to their defaults. */
     suspend fun clear()

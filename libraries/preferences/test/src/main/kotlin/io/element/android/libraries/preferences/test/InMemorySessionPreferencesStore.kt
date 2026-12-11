@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.preferences.test
 
+import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
@@ -165,6 +166,18 @@ class InMemorySessionPreferencesStore(
 
     override suspend fun deletePersonalStickerPack(id: String) {
         personalPacks.update { packs -> packs.filterNot { it.id == id } }
+    }
+
+    override suspend fun addPersonalPackSticker(id: String, sticker: PackSticker) {
+        personalPacks.update { packs ->
+            packs.map { if (it.id == id) it.copy(stickers = (it.stickers + sticker).distinctBy(PackSticker::url)) else it }
+        }
+    }
+
+    override suspend fun removePersonalPackSticker(id: String, url: String) {
+        personalPacks.update { packs ->
+            packs.map { if (it.id == id) it.copy(stickers = it.stickers.filterNot { sticker -> sticker.url == url }) else it }
+        }
     }
 
     override suspend fun clear() {

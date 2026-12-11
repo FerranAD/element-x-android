@@ -27,4 +27,5 @@
     <string name="screen_room_personal_sticker_pack_name">Pack name</string>
     <string name="screen_room_delete_personal_sticker_pack">Delete %1$s?</string>
     <string name="screen_room_personal_pack_edit_failed">Could not save your sticker packs. Try again.</string>
+    <string name="screen_room_add_sticker_to_pack">Add to personal pack</string>
 </resources>

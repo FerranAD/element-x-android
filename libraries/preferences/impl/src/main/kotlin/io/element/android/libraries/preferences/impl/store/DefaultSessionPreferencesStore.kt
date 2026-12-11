@@ -21,6 +21,7 @@ import io.element.android.libraries.androidutils.hash.hash
 import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
@@ -195,11 +196,34 @@ class DefaultSessionPreferencesStore(
 
     override suspend fun deletePersonalStickerPack(id: String) {
         store.edit { preferences ->
+            preferences.remove(personalPackStickersKey(id))
             preferences[personalStickerPacks] = preferences[personalStickerPacks].orEmpty().filterNot {
                 it.substringBefore('\n') == id
             }.toSet()
         }
     }
+
+    override suspend fun addPersonalPackSticker(id: String, sticker: PackSticker) {
+        require(sticker.url.startsWith("mxc://") && sticker.url.length <= 2048)
+        require(sticker.body.length <= 1024 && sticker.shortcode.length <= 128)
+        store.edit { preferences ->
+            val pack = preferences.readPersonalStickerPacks().firstOrNull { it.id == id } ?: error("Pack missing")
+            if (pack.stickers.none { it.url == sticker.url }) {
+                check(pack.stickers.size < 100)
+                preferences[personalPackStickersKey(id)] = encodePersonalStickers(pack.stickers + sticker)
+            }
+        }
+    }
+
+    override suspend fun removePersonalPackSticker(id: String, url: String) {
+        store.edit { preferences ->
+            val key = personalPackStickersKey(id)
+            val stickers = decodePersonalStickers(preferences[key]).filterNot { it.url == url }
+            if (stickers.isEmpty()) preferences.remove(key) else preferences[key] = encodePersonalStickers(stickers)
+        }
+    }
+
+    private fun personalPackStickersKey(id: String) = stringPreferencesKey("personalStickers_$id")
 
     private fun Preferences.readPersonalStickerPacks(): List<PersonalStickerPack> =
         this[personalStickerPacks].orEmpty().mapNotNull { record ->
@@ -207,7 +231,8 @@ class DefaultSessionPreferencesStore(
             if (separator <= 0 || separator == record.lastIndex) {
                 null
             } else {
-                PersonalStickerPack(record.substring(0, separator), record.substring(separator + 1))
+                val id = record.substring(0, separator)
+                PersonalStickerPack(id, record.substring(separator + 1), decodePersonalStickers(this[personalPackStickersKey(id)]))
             }
         }
 

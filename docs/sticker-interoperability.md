@@ -14,7 +14,7 @@ Keep personal sticker imports local by default. Publishing a room pack requires 
 
 The composer’s Stickers tab currently browses and sends existing packs in unencrypted conversations. It uses the SDK send queue and reuses the Matrix media URI. In encrypted rooms, **Choose image to send encrypted** opens the Android photo picker and the existing attachment preview. Confirming sends the selected local image through the Matrix image upload path. The pinned Kotlin binding exposes usage flags for whole packs only. Per-image usage filtering for packs that mix emoticons and stickers needs SDK support.
 
-Open **Personal sticker packs** to create, rename, or delete a pack on this device. Pack names belong to the active Matrix account and stay on this device. Adding stickers to these packs and importing or exporting them are still pending.
+Open **Personal sticker packs** to create, rename, or delete a pack on this device. Pack names belong to the active Matrix account and stay on this device. Touch and hold a shared sticker and choose **Add to personal pack** to save its Matrix media reference. Open the pack to send a saved sticker in an unencrypted room or remove it from the pack. Import and export are still pending.
 
 The picker remembers up to 24 recently sent shared stickers per account on the device. It stores media references and resolves them against the packs available in the current room. Use **Clear** in the **Recent stickers** section to clear that account’s local history.
 

@@ -282,6 +282,26 @@ private fun StickerPreviewDialog(sticker: PackSticker, state: MessageComposerSta
                 TextButton(onClick = { state.eventSink(MessageComposerEvent.ToggleFavouriteSticker(sticker)) }) {
                     Text(stringResource(favouriteAction))
                 }
+                if (state.personalStickerPacks.isNotEmpty()) {
+                    var choosingPack by rememberSaveable { mutableStateOf(false) }
+                    Box {
+                        TextButton(onClick = { choosingPack = true }) {
+                            Text(stringResource(R.string.screen_room_add_sticker_to_pack))
+                        }
+                        DropdownMenu(expanded = choosingPack, onDismissRequest = { choosingPack = false }) {
+                            state.personalStickerPacks.forEach { pack ->
+                                DropdownMenuItem(
+                                    text = { Text(pack.name) },
+                                    enabled = pack.stickers.none { it.url == sticker.url },
+                                    onClick = {
+                                        choosingPack = false
+                                        state.eventSink(MessageComposerEvent.AddPersonalPackSticker(pack.id, sticker))
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {

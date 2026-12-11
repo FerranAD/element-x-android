@@ -364,13 +364,20 @@ class MessageComposerPresenter(
                 }
                 is MessageComposerEvent.CreatePersonalStickerPack,
                 is MessageComposerEvent.RenamePersonalStickerPack,
-                is MessageComposerEvent.DeletePersonalStickerPack -> localCoroutineScope.launch {
+                is MessageComposerEvent.DeletePersonalStickerPack,
+                is MessageComposerEvent.AddPersonalPackSticker,
+                is MessageComposerEvent.RemovePersonalPackSticker -> localCoroutineScope.launch {
                     runCatchingExceptions {
                         when (event) {
                             is MessageComposerEvent.CreatePersonalStickerPack -> sessionPreferencesStore.createPersonalStickerPack(event.name)
                             is MessageComposerEvent.RenamePersonalStickerPack -> sessionPreferencesStore.renamePersonalStickerPack(event.pack.id, event.name)
                             is MessageComposerEvent.DeletePersonalStickerPack -> sessionPreferencesStore.deletePersonalStickerPack(event.pack.id)
-                            else -> error("Expected a personal pack edit")
+                            is MessageComposerEvent.AddPersonalPackSticker -> {
+                                if (room.info().isEncrypted == false) {
+                                    sessionPreferencesStore.addPersonalPackSticker(event.packId, event.sticker)
+                                }
+                            }
+                            is MessageComposerEvent.RemovePersonalPackSticker -> sessionPreferencesStore.removePersonalPackSticker(event.packId, event.url)
                         }
                     }.onFailure {
                         snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_personal_pack_edit_failed))

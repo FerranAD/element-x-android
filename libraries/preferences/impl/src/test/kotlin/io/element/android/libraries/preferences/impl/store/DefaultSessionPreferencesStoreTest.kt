@@ -10,6 +10,8 @@ package io.element.android.libraries.preferences.impl.store
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.media.ImageInfo
+import io.element.android.libraries.matrix.api.room.PackSticker
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,12 @@ class DefaultSessionPreferencesStoreTest {
         val bob = UserId("@bob:example.net")
         val sticker = "mxc://example.org/sticker"
 
+        val packSticker = PackSticker(
+            shortcode = "wave",
+            body = "A wave",
+            url = sticker,
+            info = ImageInfo(32, 64, "image/gif", 100, null, null, null),
+        )
         val firstJob = Job()
         try {
             val store = DefaultSessionPreferencesStore(context, alice, CoroutineScope(firstJob + Dispatchers.IO))
@@ -44,8 +52,10 @@ class DefaultSessionPreferencesStoreTest {
             store.createPersonalStickerPack("  First name  ")
             val pack = store.personalStickerPacks().first().single()
             assertThat(pack.name).isEqualTo("First name")
+            store.addPersonalPackSticker(pack.id, packSticker)
+            store.addPersonalPackSticker(pack.id, packSticker)
             store.renamePersonalStickerPack(pack.id, "Renamed pack")
-            assertThat(store.personalStickerPacks().first()).containsExactly(pack.copy(name = "Renamed pack"))
+            assertThat(store.personalStickerPacks().first()).containsExactly(pack.copy(name = "Renamed pack", stickers = listOf(packSticker)))
         } finally {
             firstJob.cancelAndJoin()
         }
@@ -62,6 +72,9 @@ class DefaultSessionPreferencesStoreTest {
             assertThat(other.personalStickerPacks().first()).isEmpty()
             val pack = reopened.personalStickerPacks().first().single()
             assertThat(pack.name).isEqualTo("Renamed pack")
+            assertThat(pack.stickers).containsExactly(packSticker)
+            reopened.removePersonalPackSticker(pack.id, sticker)
+            assertThat(reopened.personalStickerPacks().first().single().stickers).isEmpty()
             reopened.deletePersonalStickerPack(pack.id)
             assertThat(reopened.personalStickerPacks().first()).isEmpty()
         } finally {
