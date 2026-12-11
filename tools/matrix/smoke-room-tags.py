@@ -50,7 +50,7 @@ def request(method, path, body=None, token=None):
     with urlopen(Request(base + path, data=data, headers=headers, method=method), timeout=12) as result:
         return json.load(result)
 
-def seed_sticker_pack(room_path, token):
+def seed_sticker_pack(room_path, token, state_key="smoke", name="Smoke pack", body="Smoke sticker"):
     if options.animated_sticker:
         asset = Path(__file__).resolve().parents[2] / 'libraries/mediaupload/impl/src/test/assets/animated_gif.gif'
         image = asset.read_bytes()
@@ -73,11 +73,23 @@ def seed_sticker_pack(room_path, token):
     )
     with urlopen(upload, timeout=12) as result:
         uri = json.load(result)['content_uri']
-    sticker = {'body': 'Smoke sticker', 'url': uri, 'info': {'mimetype': mime_type, 'w': width, 'h': height, 'size': len(image)}}
-    pack = {'pack': {'display_name': 'Smoke pack', 'usage': ['sticker']}, 'images': {'smoke': sticker}}
-    state_path = f'{room_path}/state/m.room.image_pack/smoke'
+    sticker = {'body': body, 'url': uri, 'info': {'mimetype': mime_type, 'w': width, 'h': height, 'size': len(image)}}
+    pack = {'pack': {'display_name': name, 'usage': ['sticker']}, 'images': {'smoke': sticker}}
+    state_path = f'{room_path}/state/m.room.image_pack/{quote_segment(state_key)}'
     request('PUT', state_path, pack, token)
     return state_path, pack, sticker, image
+
+
+def matches_room_pack_entries(content, original, added=None):
+    entries = content.get('images', {})
+    if entries.get('smoke') != original:
+        return False
+    if added is None:
+        return len(entries) == 1
+    if len(entries) != 2:
+        return False
+    extra, = [entry for key, entry in entries.items() if key != 'smoke']
+    return extra.get('url') == added['url'] and extra.get('body') == added['body']
 
 
 def verify_room_pack_lifecycle(room_path, pack, writer):
@@ -100,7 +112,9 @@ def verify_room_pack_lifecycle(room_path, pack, writer):
         'images': {**pack['images'], 'alternate': {**pack['images']['smoke'], 'body': 'Alternate sticker'}},
     }
     request('PUT', state_path, updated, writer)
-    assert request('GET', state_path, token=token) == updated
+    observed = request('GET', state_path, token=token)
+    assert observed == updated
+    assert matches_room_pack_entries(observed, updated['images']['smoke'], updated['images']['alternate'])
 
     remaining = {**updated, 'images': {'smoke': updated['images']['smoke']}}
     try:
@@ -113,7 +127,9 @@ def verify_room_pack_lifecycle(room_path, pack, writer):
     assert request('GET', state_path, token=token) == updated
 
     request('PUT', state_path, remaining, writer)
-    assert request('GET', state_path, token=token) == remaining
+    observed = request('GET', state_path, token=token)
+    assert observed == remaining
+    assert matches_room_pack_entries(observed, remaining['images']['smoke'])
 
     empty = {'images': {}}
     request('PUT', state_path, empty, writer)
@@ -227,7 +243,11 @@ trusted_key_servers: []
             with urlopen(download, timeout=12) as result:
                 assert result.read() == image
             checkpoint = request('GET', '/v3/sync?timeout=0', token=reader)['next_batch']
-            if not options.android:
+            if options.android:
+                _, _, source_sticker, _ = seed_sticker_pack(
+                    sticker_room_path, writer, 'source', 'Source pack', 'Sticker to add',
+                )
+            else:
                 request('PUT', f'{sticker_room_path}/send/m.sticker/fixture', sticker, writer)
                 assert received_sticker(sticker_room, checkpoint, sticker, reader)
                 print('Synapse sticker smoke passed. The second device read the image pack, downloaded the original media, and received the sticker event.')
@@ -250,6 +270,8 @@ trusted_key_servers: []
                 if options.stickers or options.animated_sticker:
                     print('Open Sticker smoke room and send Smoke sticker from Smoke pack. Enter sticker to verify the event.')
                     print('Tap Subscribe to pack or Unsubscribe from pack, then enter subscription to read the account state on the second device.')
+                    print('Save Sticker to add from Source pack to a personal pack, then add it to Smoke pack.')
+                    print('Enter pack-added to verify the new entry, then remove it from Smoke pack and enter pack-removed.')
                 orders = [0.1, 0.2]
                 commands = map(str.strip, sys.stdin)
                 for command in iter(lambda: next(commands, 'exit'), 'exit'):
@@ -270,6 +292,14 @@ trusted_key_servers: []
                         content = request('GET', subscriptions_path, token=reader)
                         subscribed_here = 'smoke' in content.get('rooms', {}).get(sticker_room, {})
                         print('Smoke pack is subscribed.' if subscribed_here else 'Smoke pack is unsubscribed.')
+                    elif command in ('pack-added', 'pack-removed') and (options.stickers or options.animated_sticker):
+                        observed = request('GET', state_path, token=reader)
+                        if command == 'pack-added' and matches_room_pack_entries(observed, sticker, source_sticker):
+                            print('Verified the added Matrix media reference and original sticker on the second device.')
+                        elif command == 'pack-removed' and matches_room_pack_entries(observed, sticker):
+                            print('Verified only the original sticker remains on the second device.')
+                        else:
+                            print('The expected room pack state has not been observed.')
                     elif command == 'swap':
                         orders.reverse()
                         for path, order in zip(tag_paths, orders):

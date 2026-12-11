@@ -34,6 +34,8 @@ Use `--animated-sticker` to run the same checks with the repository’s animated
 
 For the Android path, install a current fork APK on a disposable emulator and add `--android emulator-5554`. Sign in to the printed homeserver as `room-tags-smoke`, using the fixture's `password` command with the Android password field focused. Open **Sticker smoke room**, choose **Smoke sticker** in the **Stickers** tab, then enter `sticker` in the fixture terminal to verify the event and media metadata on the second device. Check the timeline image on Android separately.
 
+To verify an Android room-pack edit, create a personal pack and save **Sticker to add** from **Source pack** into it. In **Smoke pack**, choose **Manage stickers**, choose **Add from personal packs**, select **Sticker to add**, and confirm. Enter `pack-added` in the fixture terminal to verify that the second device sees the reused media reference and the original sticker. Remove **Sticker to add** from **Smoke pack**, then enter `pack-removed` to verify that the original sticker is the only entry.
+
 To verify the Android subscription write, tap **Subscribe to pack** in **Sticker smoke room**, then enter `subscription` in the fixture terminal. The second Matrix device should report that Smoke pack is subscribed. Tap **Unsubscribe from pack** and repeat the command to verify removal.
 
 
