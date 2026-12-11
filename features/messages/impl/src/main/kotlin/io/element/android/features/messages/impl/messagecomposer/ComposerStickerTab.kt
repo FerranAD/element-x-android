@@ -59,6 +59,7 @@ import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
+import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.libraries.ui.strings.CommonStrings
 
 @Composable
@@ -84,7 +85,7 @@ private fun SharedStickerPacks(state: MessageComposerState) {
     }
 
     val loadPacks = { state.eventSink(MessageComposerEvent.LoadStickerPacks) }
-    when (val packs = state.stickerPacks) {
+    when (state.stickerPacks) {
         AsyncAction.Uninitialized -> {
             LaunchedEffect(Unit) { loadPacks() }
             CircularProgressIndicator()
@@ -94,118 +95,135 @@ private fun SharedStickerPacks(state: MessageComposerState) {
             Text(stringResource(R.string.screen_room_sticker_packs_load_failed))
             TextButton(onClick = loadPacks) { Text(stringResource(CommonStrings.action_retry)) }
         }
-        is AsyncAction.Success -> {
-            if (packs.data.isEmpty() && state.personalStickerPacks.none { it.stickers.isNotEmpty() }) {
-                Text(stringResource(R.string.screen_room_sticker_packs_empty))
-            } else {
-                val available = remember(packs.data, state.personalStickerPacks) {
-                    buildMap {
-                        packs.data.forEach { pack -> pack.stickers.forEach { put(it.url, it) } }
-                        state.personalStickerPacks.forEach { pack -> pack.stickers.forEach { put(it.url, it) } }
-                    }
-                }
-                var previewUrl by rememberSaveable { mutableStateOf<String?>(null) }
-                previewUrl?.let(available::get)?.let { sticker ->
-                    StickerPreviewDialog(sticker, state, onDismiss = { previewUrl = null })
-                }
-                val onPreview: (PackSticker) -> Unit = { previewUrl = it.url }
-                val recentStickers = remember(available, state.recentStickerUrls) { state.recentStickerUrls.mapNotNull(available::get) }
-                val favouriteStickers = remember(available, state.favouriteStickerUrls) { state.favouriteStickerUrls.mapNotNull(available::get) }
-                var selectedRoomId by rememberSaveable { mutableStateOf<String?>(null) }
-                var selectedStateKey by rememberSaveable { mutableStateOf<String?>(null) }
-                val selectedPack = packs.data.firstOrNull { it.roomId.value == selectedRoomId && it.stateKey == selectedStateKey }
-                var searchText by rememberSaveable { mutableStateOf("") }
-                val query = searchText.trim()
-                val visiblePacks = remember(packs.data, selectedPack, query) {
-                    (selectedPack?.let(::listOf) ?: packs.data).filterStickerPacks(query)
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(64.dp),
-                    contentPadding = PaddingValues(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        TextField(
-                            value = searchText,
-                            onValueChange = { searchText = it },
-                            label = stringResource(R.string.screen_room_search_stickers),
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        )
-                    }
-                    if (query.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Text(stringResource(R.string.screen_room_sticker_favourites_hint), style = ElementTheme.typography.fontBodySmRegular)
-                        }
-                    }
-                    if (packs.data.size > 1 || selectedPack != null) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            StickerPackMenu(packs.data, selectedPack) { pack ->
-                                selectedRoomId = pack?.roomId?.value
-                                selectedStateKey = pack?.stateKey
-                            }
-                        }
-                    }
-                    if (query.isEmpty() && selectedPack == null && favouriteStickers.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Text(stringResource(R.string.screen_room_favourite_stickers), style = ElementTheme.typography.fontBodyMdMedium)
-                        }
-                        stickerItems(favouriteStickers, state, onPreview)
-                    }
-                    if (query.isEmpty() && selectedPack == null && recentStickers.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(stringResource(R.string.screen_room_recent_stickers))
-                                TextButton(onClick = { state.eventSink(MessageComposerEvent.ClearRecentStickers) }) {
-                                    Text(stringResource(CommonStrings.action_clear))
-                                }
-                            }
-                        }
-                        stickerItems(recentStickers, state, onPreview)
-                    }
-                    if (visiblePacks.isEmpty() && (query.isNotEmpty() || packs.data.isNotEmpty())) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Text(stringResource(R.string.screen_room_no_matching_stickers))
-                        }
-                    }
-                    visiblePacks.forEach { pack ->
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Column {
-                                Text(
-                                    text = pack.displayName ?: stringResource(R.string.screen_room_sticker_pack_unnamed),
-                                    style = ElementTheme.typography.fontBodyMdMedium,
-                                )
-                                if (pack.isSubscribed) {
-                                    Text(
-                                        text = stringResource(R.string.screen_room_sticker_pack_subscribed),
-                                        style = ElementTheme.typography.fontBodySmRegular,
-                                    )
-                                }
-                                pack.attribution?.let { Text(it, style = ElementTheme.typography.fontBodySmRegular) }
-                                if (state.canChangeStickerPackSubscriptions) {
-                                    TextButton(
-                                        onClick = { state.eventSink(MessageComposerEvent.ToggleStickerPackSubscription(pack)) },
-                                        enabled = !state.isChangingStickerPackSubscription,
-                                    ) {
-                                        val action = if (pack.isSubscribed) {
-                                            R.string.screen_room_unsubscribe_sticker_pack
-                                        } else {
-                                            R.string.screen_room_subscribe_sticker_pack
-                                        }
-                                        Text(stringResource(action))
-                                    }
-                                }
-                            }
-                        }
-                        stickerItems(pack.stickers, state, onPreview)
-                    }
+        is AsyncAction.Success, is AsyncAction.Confirming -> Unit
+    }
+    val sharedPacks = (state.stickerPacks as? AsyncAction.Success)?.data.orEmpty()
+    val personalPacks = state.personalStickerPacks.filter { it.stickers.isNotEmpty() }
+    if (sharedPacks.isNotEmpty() || personalPacks.isNotEmpty()) {
+        StickerPackGrid(state, sharedPacks, personalPacks)
+    } else if (state.stickerPacks is AsyncAction.Success) {
+        Text(stringResource(R.string.screen_room_sticker_packs_empty))
+    }
+}
+
+@Composable
+private fun StickerPackGrid(state: MessageComposerState, sharedPacks: List<StickerPack>, personalPacks: List<PersonalStickerPack>) {
+    val available = remember(sharedPacks, personalPacks) {
+        buildMap {
+            sharedPacks.forEach { pack -> pack.stickers.forEach { put(it.url, it) } }
+            personalPacks.forEach { pack -> pack.stickers.forEach { put(it.url, it) } }
+        }
+    }
+    var previewUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    previewUrl?.let(available::get)?.let { sticker ->
+        StickerPreviewDialog(sticker, state, onDismiss = { previewUrl = null })
+    }
+    val onPreview: (PackSticker) -> Unit = { previewUrl = it.url }
+    val recentStickers = remember(available, state.recentStickerUrls) { state.recentStickerUrls.mapNotNull(available::get) }
+    val favouriteStickers = remember(available, state.favouriteStickerUrls) { state.favouriteStickerUrls.mapNotNull(available::get) }
+    var selectedRoomId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedStateKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedPack = sharedPacks.firstOrNull { it.roomId.value == selectedRoomId && it.stateKey == selectedStateKey }
+    var searchText by rememberSaveable { mutableStateOf("") }
+    val query = searchText.trim()
+    val visiblePacks = remember(sharedPacks, selectedPack, query) {
+        (selectedPack?.let(::listOf) ?: sharedPacks).filterStickerPacks(query)
+    }
+    val visiblePersonalPacks = remember(personalPacks, selectedPack, query) {
+        if (selectedPack == null) personalPacks.filterPersonalStickerPacks(query) else emptyList()
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(64.dp),
+        contentPadding = PaddingValues(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            TextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                label = stringResource(R.string.screen_room_search_stickers),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            )
+        }
+        if (query.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(stringResource(R.string.screen_room_sticker_favourites_hint), style = ElementTheme.typography.fontBodySmRegular)
+            }
+        }
+        if (sharedPacks.size > 1 || selectedPack != null) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                StickerPackMenu(sharedPacks, selectedPack) { pack ->
+                    selectedRoomId = pack?.roomId?.value
+                    selectedStateKey = pack?.stateKey
                 }
             }
         }
-        is AsyncAction.Confirming -> Unit
+        if (query.isEmpty() && selectedPack == null && favouriteStickers.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(stringResource(R.string.screen_room_favourite_stickers), style = ElementTheme.typography.fontBodyMdMedium)
+            }
+            stickerItems(favouriteStickers, state, onPreview)
+        }
+        if (query.isEmpty() && selectedPack == null && recentStickers.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.screen_room_recent_stickers))
+                    TextButton(onClick = { state.eventSink(MessageComposerEvent.ClearRecentStickers) }) {
+                        Text(stringResource(CommonStrings.action_clear))
+                    }
+                }
+            }
+            stickerItems(recentStickers, state, onPreview)
+        }
+        if (visiblePacks.isEmpty() && visiblePersonalPacks.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(stringResource(R.string.screen_room_no_matching_stickers))
+            }
+        }
+        visiblePersonalPacks.forEach { pack ->
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    text = stringResource(R.string.screen_room_local_sticker_pack_title, pack.name),
+                    style = ElementTheme.typography.fontBodyMdMedium,
+                )
+            }
+            stickerItems(pack.stickers, state, onPreview)
+        }
+        visiblePacks.forEach { pack ->
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column {
+                    Text(
+                        text = pack.displayName ?: stringResource(R.string.screen_room_sticker_pack_unnamed),
+                        style = ElementTheme.typography.fontBodyMdMedium,
+                    )
+                    if (pack.isSubscribed) {
+                        Text(
+                            text = stringResource(R.string.screen_room_sticker_pack_subscribed),
+                            style = ElementTheme.typography.fontBodySmRegular,
+                        )
+                    }
+                    pack.attribution?.let { Text(it, style = ElementTheme.typography.fontBodySmRegular) }
+                    if (state.canChangeStickerPackSubscriptions) {
+                        TextButton(
+                            onClick = { state.eventSink(MessageComposerEvent.ToggleStickerPackSubscription(pack)) },
+                            enabled = !state.isChangingStickerPackSubscription,
+                        ) {
+                            val action = if (pack.isSubscribed) {
+                                R.string.screen_room_unsubscribe_sticker_pack
+                            } else {
+                                R.string.screen_room_subscribe_sticker_pack
+                            }
+                            Text(stringResource(action))
+                        }
+                    }
+                }
+            }
+            stickerItems(pack.stickers, state, onPreview)
+        }
     }
 }
 
@@ -351,6 +369,10 @@ internal class ComposerStickerTabPreviewProvider : PreviewParameterProvider<Mess
         openTabState.copy(
             stickerPacks = AsyncAction.Success(listOf(pack.copy(isSubscribed = true))),
             canChangeStickerPackSubscriptions = true,
+        ),
+        openTabState.copy(
+            stickerPacks = AsyncAction.Failure(IllegalStateException()),
+            personalStickerPacks = listOf(PersonalStickerPack("personal", "My stickers", pack.stickers)),
         ),
     )
 }
