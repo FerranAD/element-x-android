@@ -68,4 +68,7 @@
     <string name="screen_room_add_room_sticker">Add from personal packs</string>
     <string name="screen_room_add_room_sticker_confirmation">Add “%1$s” to this room pack for everyone? Its description and Matrix media reference will be visible to homeservers.</string>
     <string name="screen_room_add_room_sticker_failed">Couldn’t add the sticker. Reopen the picker and try again.</string>
+    <string name="screen_room_picker_gif">GIF</string>
+    <string name="screen_room_choose_local_gif">Choose GIF from device</string>
+    <string name="screen_room_local_gif_invalid">Choose a valid GIF up to 8 MiB and 2048 pixels per side.</string>
 </resources>

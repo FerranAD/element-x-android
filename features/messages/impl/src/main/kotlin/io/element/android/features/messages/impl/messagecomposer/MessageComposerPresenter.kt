@@ -211,7 +211,14 @@ class MessageComposerPresenter(
         val privateStickerImagePicker = mediaPickerProvider.registerGalleryImagePicker { uri ->
             if (uri != null && room.info().isEncrypted == true) {
                 localCoroutineScope.launch {
-                    previewValidatedSticker(uri) { room.info().isEncrypted == true }
+                    previewValidatedImage(uri) { room.info().isEncrypted == true }
+                }
+            }
+        }
+        val localGifPicker = mediaPickerProvider.registerFilePicker(MimeTypes.Gif) { uri, _ ->
+            if (uri != null) {
+                localCoroutineScope.launch {
+                    previewValidatedImage(uri, requiredMimeType = MimeTypes.Gif) { room.info().isEncrypted != null }
                 }
             }
         }
@@ -377,6 +384,12 @@ class MessageComposerPresenter(
                 MessageComposerEvent.ClearRecentStickers -> localCoroutineScope.launch {
                     runCatchingExceptions { sessionPreferencesStore.clearRecentStickers() }
                 }
+                MessageComposerEvent.ChooseLocalGif -> {
+                    if (showEmojiPicker && room.info().isEncrypted != null) {
+                        showEmojiPicker = false
+                        localGifPicker.launch()
+                    }
+                }
                 MessageComposerEvent.ChoosePrivateStickerImage -> {
                     if (showEmojiPicker && room.info().isEncrypted == true) {
                         showEmojiPicker = false
@@ -504,7 +517,7 @@ class MessageComposerPresenter(
                     val file = sessionPreferencesStore.localStickerFile(event.sticker.url)
                     if (showEmojiPicker && file != null && room.info().isEncrypted != null) {
                         localCoroutineScope.launch {
-                            if (previewValidatedSticker(Uri.fromFile(file)) { room.info().isEncrypted != null }) {
+                            if (previewValidatedImage(Uri.fromFile(file)) { room.info().isEncrypted != null }) {
                                 showEmojiPicker = false
                             }
                         }
@@ -1082,13 +1095,14 @@ class MessageComposerPresenter(
         )
     }
 
-    private suspend fun previewValidatedSticker(uri: Uri, canPreview: () -> Boolean): Boolean {
+    private suspend fun previewValidatedImage(uri: Uri, requiredMimeType: String? = null, canPreview: () -> Boolean): Boolean {
         var stagedImage: PrivateStickerImageValidator.StagedImage? = null
         var openedPreview = false
         try {
             runCatchingExceptions {
                 val localMedia = withContext(dispatchers.io) {
                     val image = privateStickerImageValidator.stage(uri).also { stagedImage = it }
+                    require(requiredMimeType == null || image.mimeType == requiredMimeType)
                     createLocalMedia(image.uri, image.mimeType)
                 }
                 if (canPreview()) {
@@ -1099,7 +1113,12 @@ class MessageComposerPresenter(
                     resetComposerModeAfterAttaching()
                 }
             }.onFailure {
-                snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_private_sticker_image_invalid))
+                val message = if (requiredMimeType == MimeTypes.Gif) {
+                    R.string.screen_room_local_gif_invalid
+                } else {
+                    R.string.screen_room_private_sticker_image_invalid
+                }
+                snackbarDispatcher.post(SnackbarMessage(message))
             }
             return openedPreview
         } finally {

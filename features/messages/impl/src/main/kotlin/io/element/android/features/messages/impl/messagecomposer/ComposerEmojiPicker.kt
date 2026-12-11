@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -110,17 +111,31 @@ internal fun ComposerEmojiPicker(
         SecondaryTabRow(selectedTabIndex = selectedTab) {
             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(stringResource(R.string.screen_room_picker_emoji)) })
             Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.screen_room_picker_stickers)) })
+            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text(stringResource(R.string.screen_room_picker_gif)) })
         }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             tabStateHolder.SaveableStateProvider(selectedTab) {
-                if (selectedTab == 0) {
-                    ComposerEmojiTab(sheetState, state.eventSink, emojiPickerRenderer)
-                } else {
-                    ComposerStickerTab(state)
+                when (selectedTab) {
+                    0 -> ComposerEmojiTab(sheetState, state.eventSink, emojiPickerRenderer)
+                    1 -> ComposerStickerTab(state)
+                    2 -> ComposerGifTab(onChooseLocalGif = { state.eventSink(MessageComposerEvent.ChooseLocalGif) })
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ComposerGifTab(onChooseLocalGif: () -> Unit) {
+    TextButton(onClick = onChooseLocalGif) {
+        Text(stringResource(R.string.screen_room_choose_local_gif))
+    }
+}
+
+@PreviewsDayNight
+@Composable
+internal fun ComposerGifTabPreview() = ElementPreview {
+    ComposerGifTab(onChooseLocalGif = {})
 }
 
 @Composable

@@ -841,6 +841,65 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `present - previews a local GIF as an image in encrypted and unencrypted rooms`() = runTest {
+        for (isEncrypted in listOf(false, true)) {
+            val room = FakeJoinedRoom(typingNoticeResult = { Result.success(Unit) }).apply {
+                givenRoomInfo(aRoomInfo(isEncrypted = isEncrypted))
+            }
+            val previewed = mutableListOf<Attachment>()
+            val onPreview = lambdaRecorder { attachments: ImmutableList<Attachment>, _: EventId? ->
+                previewed.addAll(attachments)
+                Unit
+            }
+            val gifUri = Uri.parse("content://preview/animation.gif")
+            val validator = mockk<PrivateStickerImageValidator> {
+                every { stage(any<Uri>()) } returns PrivateStickerImageValidator.StagedImage(mockk(), gifUri, "image/gif")
+            }
+            val presenter = createPresenter(
+                room = room,
+                navigator = FakeMessagesNavigator(onPreviewAttachmentLambda = onPreview),
+                privateStickerImageValidator = validator,
+            )
+            presenter.test {
+                awaitFirstItem().eventSink(MessageComposerEvent.OpenEmojiPicker)
+                awaitLastSequentialItem().eventSink(MessageComposerEvent.ChooseLocalGif)
+                assertThat(awaitLastSequentialItem().emojiPickerState).isEqualTo(ComposerEmojiPickerState.Hidden)
+                onPreview.assertions().isCalledOnce()
+                val attachment = previewed.single() as Attachment.Media
+                assertThat(attachment.localMedia.uri).isEqualTo(gifUri)
+                assertThat(attachment.localMedia.info.mimeType).isEqualTo("image/gif")
+                assertThat(attachment.sendAsFile).isFalse()
+            }
+        }
+    }
+
+    @Test
+    fun `present - rejects non GIF contents selected through the GIF tab`() = runTest {
+        val room = FakeJoinedRoom(typingNoticeResult = { Result.success(Unit) }).apply {
+            givenRoomInfo(aRoomInfo(isEncrypted = false))
+        }
+        val onPreview = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
+        val validator = mockk<PrivateStickerImageValidator> {
+            every { stage(any<Uri>()) } returns PrivateStickerImageValidator.StagedImage(
+                mockk(relaxed = true),
+                Uri.parse("content://preview/animation.gif"),
+                "image/png",
+            )
+        }
+        val presenter = createPresenter(
+            room = room,
+            navigator = FakeMessagesNavigator(onPreviewAttachmentLambda = onPreview),
+            privateStickerImageValidator = validator,
+        )
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.OpenEmojiPicker)
+            awaitLastSequentialItem().eventSink(MessageComposerEvent.ChooseLocalGif)
+            assertThat(awaitLastSequentialItem().emojiPickerState).isEqualTo(ComposerEmojiPickerState.Hidden)
+            onPreview.assertions().isNeverCalled()
+        }
+    }
+
+    @Test
     fun `present - ToggleTextFormatting dismisses the emoji picker`() = runTest {
         val presenter = createPresenter(emojiPickerPresenter = fakeEmojiPickerPresenter(FakeEmojiPickerState(isReady = true)))
         presenter.test {

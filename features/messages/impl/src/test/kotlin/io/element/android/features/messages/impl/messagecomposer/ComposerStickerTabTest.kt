@@ -18,8 +18,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.emoji.api.picker.NoOpEmojiPickerRenderer
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.StickerPack
@@ -29,6 +31,25 @@ import io.element.android.tests.testutils.setSafeContent
 import org.junit.Test
 
 class ComposerStickerTabTest : RobolectricTest() {
+    @Test
+    fun `GIF tab opens the local GIF picker independently of the keyboard`() = runAndroidComposeUiTest {
+        val events = mutableListOf<MessageComposerEvent>()
+        setSafeContent {
+            ComposerEmojiPicker(
+                state = aMessageComposerState(
+                    emojiPickerState = ComposerEmojiPickerState.Loading,
+                    eventSink = { events.add(it) },
+                ),
+                emojiPickerRenderer = NoOpEmojiPickerRenderer,
+                height = 300.dp,
+            )
+        }
+
+        onNodeWithText("GIF").performClick()
+        onNodeWithText("Choose GIF from device").performClick()
+        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.ChooseLocalGif) }
+    }
+
     @Test
     fun `personal packs remain browsable after shared pack failure and preview keeps the selected description`() = runAndroidComposeUiTest {
         val firstSticker = PackSticker("wave", "A friendly wave", "mxc://example.org/wave", info = null)
