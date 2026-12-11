@@ -9,9 +9,7 @@
 @file:Suppress("UnstableApiUsage")
 
 import com.android.build.api.variant.BuildConfigField
-import com.android.build.api.variant.FilterConfiguration.FilterType.ABI
 import com.android.build.gradle.internal.tasks.factory.dependsOn
-import com.google.firebase.appdistribution.gradle.firebaseAppDistribution
 import config.BuildTimeConfig
 import extension.AssetCopyTask
 import extension.GitBranchNameValueSource
@@ -30,8 +28,6 @@ import java.util.Locale
 
 plugins {
     id("io.element.android-compose-application")
-    // When using precompiled plugins, we need to apply the firebase plugin like this
-    id(libs.plugins.firebaseAppDistribution.get().pluginId)
     id("kotlin-parcelize")
     alias(libs.plugins.licensee)
     alias(libs.plugins.kotlin.serialization)
@@ -57,32 +53,8 @@ android {
         }
         manifestPlaceholders["elementMobileLinkPath"] = elementMobileLinkPath
 
-        // Keep abiFilter for the universalApk
         ndk {
-            abiFilters += listOf("armeabi-v7a", "x86", "arm64-v8a", "x86_64")
-        }
-
-        // Ref: https://developer.android.com/studio/build/configure-apk-splits.html#configure-abi-split
-        splits {
-            // Configures multiple APKs based on ABI.
-            abi {
-                val buildingAppBundle = gradle.startParameter.taskNames.any { it.contains("bundle") }
-
-                // Enables building multiple APKs per ABI. This should be disabled when building an AAB.
-                isEnable = !buildingAppBundle
-
-                // By default all ABIs are included, so use reset() and include to specify that we only
-                // want APKs for armeabi-v7a, x86, arm64-v8a and x86_64.
-                // Resets the list of ABIs that Gradle should create APKs for to none.
-                reset()
-
-                if (!buildingAppBundle) {
-                    // Specifies a list of ABIs that Gradle should create APKs for.
-                    include("armeabi-v7a", "x86", "arm64-v8a", "x86_64")
-                    // Generate a universal APK that includes all ABIs, so user who installs from CI tool can use this one by default.
-                    isUniversalApk = true
-                }
-            }
+            abiFilters += "arm64-v8a"
         }
 
         androidResources {
@@ -116,6 +88,7 @@ android {
     buildTypes {
         val oAuthRedirectSchemeBase = BuildTimeConfig.METADATA_HOST_REVERSED ?: "io.element.android"
         getByName("debug") {
+            ndk.abiFilters += "x86_64"
             resValue("string", "app_name", "$baseAppName dbg")
             resValue(
                 "string",
@@ -163,29 +136,6 @@ android {
             )
             matchingFallbacks += listOf("release")
             signingConfig = signingConfigs.getByName("nightly")
-
-            firebaseAppDistribution {
-                artifactType = "APK"
-                // We upload the universal APK to fix this error:
-                // "App Distribution found more than 1 output file for this variant.
-                // Please contact firebase-support@google.com for help using APK splits with App Distribution."
-                artifactPath = "$rootDir/app/build/outputs/apk/gplay/nightly/app-gplay-universal-nightly.apk"
-                // artifactType = "AAB"
-                // artifactPath = "$rootDir/app/build/outputs/bundle/nightly/app-nightly.aab"
-                releaseNotesFile = "tools/release/ReleaseNotesNightly.md"
-                groups = if (isEnterpriseBuild) {
-                    "enterprise-testers"
-                } else {
-                    "external-testers"
-                }
-                // This should not be required, but if I do not add the appId, I get this error:
-                // "App Distribution halted because it had a problem uploading the APK: [404] Requested entity was not found."
-                appId = if (isEnterpriseBuild) {
-                    "1:912726360885:android:3f7e1fe644d99d5a00427c"
-                } else {
-                    "1:912726360885:android:e17435e0beb0303000427c"
-                }
-            }
         }
     }
 
@@ -220,16 +170,6 @@ android {
 }
 
 androidComponents {
-    // map for the version codes last digit
-    // x86 must have greater values than arm
-    // 64 bits have greater value than 32 bits
-    val abiVersionCodes = mapOf(
-        "armeabi-v7a" to 1,
-        "arm64-v8a" to 2,
-        "x86" to 3,
-        "x86_64" to 4,
-    )
-
     // Keep the git info lazy: these providers are only evaluated when the BuildConfig task runs, so they're task inputs
     // and not configuration cache inputs. Calling `.get()` at configuration time would invalidate the configuration cache
     // on every commit or branch switch.
@@ -254,16 +194,9 @@ androidComponents {
             }
         }
 
-        // Assigns a different version code for each output APK
-        // other than the universal APK.
+        // Preserve the published Android version code sequence.
         variant.outputs.forEach { output ->
-            val name = output.filters.find { it.filterType == ABI }?.identifier
-
-            // Stores the value of abiCodes that is associated with the ABI for this variant.
-            val abiCode = abiVersionCodes[name] ?: 0
-            // Assigns the new version code to output.versionCode, which changes the version code
-            // for only the output APK, not for the variant itself.
-            output.versionCode.set((output.versionCode.orNull ?: 0) * 10 + abiCode)
+            output.versionCode.set(Versions.VERSION_CODE * 10)
         }
     }
 

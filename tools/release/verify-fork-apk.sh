@@ -36,9 +36,10 @@ package_line=$(sed -n '/^package: /p' <<< "$badging")
 [[ $badging != *"application-debuggable"* ]] || fail "APK is debuggable."
 
 entries=$(unzip -Z1 "$apk")
-for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-    grep -Fxq "lib/$abi/libmatrix_sdk_ffi.so" <<< "$entries" || fail "Missing Matrix SDK native library for $abi."
-done
+grep -Fxq 'lib/arm64-v8a/libmatrix_sdk_ffi.so' <<< "$entries" || fail "Missing ARM64 Matrix SDK native library."
+if grep -E '^lib/[^/]+/[^/]+\.so$' <<< "$entries" | grep -v '^lib/arm64-v8a/' >/dev/null; then
+    fail "The release APK contains native libraries for an ABI other than ARM64."
+fi
 
 "$build_tools/zipalign" -c -P 16 4 "$apk" || fail "APK is not aligned for 16 KiB native library pages."
 

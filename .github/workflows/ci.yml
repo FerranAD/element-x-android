@@ -1,0 +1,36 @@
+name: Test the Android fork
+
+on:
+  pull_request:
+    paths-ignore: ["**/*.md", "docs/**"]
+  push:
+    branches: [develop]
+    paths-ignore: ["**/*.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Install Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0"'
+      - name: Check formatting, lint, and unit tests
+        run: |
+          ./gradlew --no-daemon ktlintCheck :app:lintFdroidDebug :app:testFdroidDebugUnitTest \
+            :features:home:impl:testDebugUnitTest :features:preferences:impl:testDebugUnitTest \
+            :features:messages:impl:testDebugUnitTest :libraries:pushproviders:unifiedpush:testDebugUnitTest

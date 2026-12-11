@@ -1,19 +1,9 @@
 name: Build patched Matrix SDK for Android
 
-on:
-  pull_request:
-    paths:
-      - '.github/workflows/patched-matrix-sdk.yml'
-      - 'patches/matrix-rust-sdk/**'
-  workflow_dispatch:
-  workflow_call:
+on: workflow_call
 
 permissions:
   contents: read
-
-concurrency:
-  group: patched-matrix-sdk-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   RUST_SDK_REF: 058d6ce64b4cfa815fc7e4074392243108f5e5a3
@@ -21,105 +11,56 @@ env:
   NDK_VERSION: 29.0.14206865
 
 jobs:
-  native:
+  package:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: aarch64-linux-android
-            abi: arm64-v8a
-          - target: armv7-linux-androideabi
-            abi: armeabi-v7a
-          - target: i686-linux-android
-            abi: x86
-          - target: x86_64-linux-android
-            abi: x86_64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-java@be666c2fcd27ec809dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          java-version: '17'
+          distribution: temurin
+      - name: Restore patched ARM64 SDK
+        id: sdk-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: matrix-rust-sdk.aar
+          key: patched-sdk-arm64-${{ runner.os }}-${{ hashFiles('.github/workflows/patched-matrix-sdk.yml', 'patches/matrix-rust-sdk/**') }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
         with:
           repository: matrix-org/matrix-rust-sdk
           ref: ${{ env.RUST_SDK_REF }}
           path: rust-sdk
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
         with:
           repository: matrix-org/matrix-rust-components-kotlin
           ref: ${{ env.KOTLIN_SDK_REF }}
           path: kotlin-sdk
           persist-credentials: false
-      - name: Install native build tools
+      - name: Build patched SDK
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
         env:
-          RUST_TARGET: ${{ matrix.target }}
+          RUSTUP_TOOLCHAIN: 1.96.1
+          RUST_TARGET: aarch64-linux-android
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION"
-          rustup toolchain install 1.96.1 --profile minimal --target "$RUST_TARGET"
-          cargo +1.96.1 install cargo-ndk --version 4.1.2 --locked
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;35.0.0' "ndk;$NDK_VERSION"
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$RUST_TARGET"
+          cargo install cargo-ndk --version 4.1.2 --locked
           sudo apt-get update
           sudo apt-get install -y protobuf-compiler
-      - name: Build patched native library and Kotlin bindings
-        env:
-          RUST_TARGET: ${{ matrix.target }}
-          RUSTUP_TOOLCHAIN: 1.96.1
-        run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           git -C rust-sdk apply --index "$GITHUB_WORKSPACE/patches/matrix-rust-sdk/"{favourite-order,cargo-lock,image-pack-subscriptions}.patch
           cd kotlin-sdk
           bash scripts/build-rust-for-target.sh -r -p "$GITHUB_WORKSPACE/rust-sdk" -m sdk -t "$RUST_TARGET"
           git -C "$GITHUB_WORKSPACE/rust-sdk" diff --exit-code -- Cargo.lock
-      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
-        with:
-          name: matrix-sdk-native-${{ matrix.abi }}
-          path: kotlin-sdk/sdk/sdk-android/src/main/jniLibs/${{ matrix.abi }}/libmatrix_sdk_ffi.so
-          if-no-files-found: error
-      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
-        if: matrix.abi == 'x86_64'
-        with:
-          name: matrix-sdk-kotlin-bindings
-          path: kotlin-sdk/sdk/sdk-android/src/main/kotlin/
-          if-no-files-found: error
-
-  package:
-    needs: native
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: matrix-org/matrix-rust-components-kotlin
-          ref: ${{ env.KOTLIN_SDK_REF }}
-          path: kotlin-sdk
-          persist-credentials: false
-      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
-        with:
-          java-version: '17'
-          distribution: temurin
-      - name: Install Android build tools
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;35.0.0' "ndk;$NDK_VERSION"
-      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
-        with:
-          pattern: matrix-sdk-native-*
-          path: native-libraries
-      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
-        with:
-          name: matrix-sdk-kotlin-bindings
-          path: kotlin-sdk/sdk/sdk-android/src/main/kotlin/
-      - name: Assemble and verify universal AAR
-        run: |
-          jni_dir=kotlin-sdk/sdk/sdk-android/src/main/jniLibs
-          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-            install -D "native-libraries/matrix-sdk-native-$abi/libmatrix_sdk_ffi.so" "$jni_dir/$abi/libmatrix_sdk_ffi.so"
-          done
-          (cd kotlin-sdk && bash scripts/build-aar.sh -r -m sdk -o "$GITHUB_WORKSPACE/matrix-rust-sdk.aar")
-          bash patches/matrix-rust-sdk/verify-aar.sh matrix-rust-sdk.aar
+          bash scripts/build-aar.sh -r -m sdk -o "$GITHUB_WORKSPACE/matrix-rust-sdk.aar"
+      - name: Verify ARM64 AAR
+        run: bash patches/matrix-rust-sdk/verify-aar.sh matrix-rust-sdk.aar
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: patched-matrix-sdk-android

@@ -12,7 +12,7 @@ fi
 aar=$1
 shift
 if (( $# == 0 )); then
-    set -- arm64-v8a armeabi-v7a x86 x86_64
+    set -- arm64-v8a
 fi
 
 aar_entries=$(unzip -Z1 "$aar")

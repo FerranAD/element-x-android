@@ -12,9 +12,9 @@ The official Element X app is available on [Google Play](https://play.google.com
 
 ## Install with Obtainium
 
-Once a stable APK is published, open [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.github.ferranad.elementx%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FFerranAD%2Felement-x-android%22%2C%22author%22%3A%22FerranAD%22%2C%22name%22%3A%22Element%20X%20Enhanced%22%2C%22additionalSettings%22%3A%7B%22includePrereleases%22%3Afalse%2C%22includeDrafts%22%3Afalse%2C%22filterReleaseTitlesByRegEx%22%3A%22%5EElement%20X%20Enhanced%20%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%2B%24%22%2C%22apkFilterRegEx%22%3A%22%5Eelement-x-enhanced-universal%5C%5C.apk%24%22%2C%22versionExtractionRegEx%22%3A%22%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%2B%24%22%7D%7D) on Android and confirm the import. The [import configuration](docs/obtainium.json) tracks stable releases for `com.github.ferranad.elementx` and selects the universal APK.
+This release supports ARM64 Android devices. Once a stable APK is published, open [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.github.ferranad.elementx%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FFerranAD%2Felement-x-android%22%2C%22author%22%3A%22FerranAD%22%2C%22name%22%3A%22Element%20X%20Enhanced%22%2C%22additionalSettings%22%3A%7B%22includePrereleases%22%3Afalse%2C%22includeDrafts%22%3Afalse%2C%22filterReleaseTitlesByRegEx%22%3A%22%5EElement%20X%20Enhanced%20%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%2B%24%22%2C%22apkFilterRegEx%22%3A%22%5Eelement-x-enhanced-arm64%5C%5C.apk%24%22%2C%22versionExtractionRegEx%22%3A%22%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%7B2%7D%5C%5C.%5B0-9%5D%2B%24%22%7D%7D) on Android and confirm the import. The [import configuration](docs/obtainium.json) tracks stable releases for `com.github.ferranad.elementx` and selects the ARM64 APK.
 
-To add it manually, open Obtainium’s **Add App** screen and enter `https://github.com/FerranAD/element-x-android`. Leave prereleases and drafts disabled. Filter release titles with `^Element X Enhanced [0-9]{2}\.[0-9]{2}\.[0-9]+$`, filter APKs with `^element-x-enhanced-universal\.apk$`, and set **Trim version string with RegEx** to `[0-9]{2}\.[0-9]{2}\.[0-9]+$`.
+To add it manually, open Obtainium’s **Add App** screen and enter `https://github.com/FerranAD/element-x-android`. Leave prereleases and drafts disabled. Filter release titles with `^Element X Enhanced [0-9]{2}\.[0-9]{2}\.[0-9]+$`, filter APKs with `^element-x-enhanced-arm64\.apk$`, and set **Trim version string with RegEx** to `[0-9]{2}\.[0-9]{2}\.[0-9]+$`.
 
 Before installing, compare the signing certificate SHA-256 shown in Obtainium with `4b600a7efb007465a71131ed7de7755218db4f3866c75f357d866751422d85ff`. The release also includes this fingerprint in `signing-certificate-sha256.txt`. Enable background update checks in Obtainium’s settings if you want automatic alerts. [Obtainium documentation](https://wiki.obtainium.imranr.dev/app_tracking/)
 
@@ -99,7 +99,7 @@ Use JDK 21, Android SDK Platform 37, and Build Tools 36.0.0 and 37.0.0. Run `git
 ./gradlew :app:assembleFdroidDebug
 ```
 
-For synchronised favourite order, install the patched SDK AAR and enable the matching Gradle property. The SDK guide covers emulator and universal builds. See the [Android build guide](docs/android-baseline.md), [patched SDK guide](patches/matrix-rust-sdk/README.md), and [upstream maintenance guide](docs/upstream-maintenance.md).
+For synchronised favourite order, install the patched SDK AAR and enable the matching Gradle property. The SDK guide covers emulator and ARM64 builds. See the [Android build guide](docs/android-baseline.md), [patched SDK guide](patches/matrix-rust-sdk/README.md), and [upstream maintenance guide](docs/upstream-maintenance.md).
 
 ## Support
 

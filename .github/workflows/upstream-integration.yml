@@ -4,11 +4,6 @@ on:
   schedule:
     - cron: '25 6 * * *'
   workflow_dispatch:
-  push:
-    branches: [develop]
-    paths:
-      - '.github/workflows/upstream-integration.yml'
-      - 'tools/upstream/**'
 
 permissions: {}
 
