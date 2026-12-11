@@ -137,11 +137,17 @@ class JoinedRustRoom(
         }
     }
 
-    override suspend fun renameStickerPack(stateKey: String, previousName: String?, name: String): Result<Unit> = withContext(roomDispatcher) {
+    override suspend fun renameStickerPack(stateKey: String, previousName: String?, name: String): Result<Unit> =
+        updateStickerPack(stateKey) { renameStickerPackContent(it, previousName, name) }
+
+    override suspend fun editStickerDescription(stateKey: String, sticker: PackSticker, description: String): Result<Unit> =
+        updateStickerPack(stateKey) { editStickerDescriptionContent(it, sticker, description) }
+
+    private suspend fun updateStickerPack(stateKey: String, update: (String) -> String): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
             checkCanWriteStickerPack()
             val event = innerRoom.stateEvents(RustStateEventType.RoomImagePack).single { it.stateKey == stateKey }
-            sendStickerPackState(stateKey, renameStickerPackContent(event.contentJson, previousName, name))
+            sendStickerPackState(stateKey, update(event.contentJson))
         }
     }
 

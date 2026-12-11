@@ -58,4 +58,6 @@
     <string name="screen_room_resize_local_sticker">Resize to %1$d px</string>
     <string name="screen_room_rename_room_sticker_pack">Rename room pack</string>
     <string name="screen_room_rename_room_sticker_pack_failed">Couldn’t rename the room pack. Reopen the picker and try again.</string>
+    <string name="screen_room_edit_room_sticker_description">Edit sticker description</string>
+    <string name="screen_room_edit_room_sticker_description_failed">Couldn’t update the sticker description. Reopen the picker and try again.</string>
 </resources>

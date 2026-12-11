@@ -160,6 +160,32 @@ class ComposerStickerTabTest : RobolectricTest() {
     }
 
     @Test
+    fun `edit description targets the selected shortcode in the current room pack`() = runAndroidComposeUiTest {
+        val roomId = RoomId("!current:example.org")
+        val sticker = PackSticker("cat", "Cat", "mxc://example.org/cat", null)
+        val pack = StickerPack(roomId, "", "Animals", null, listOf(sticker, sticker.copy(shortcode = "kitten", body = "Kitten")))
+        val externalPack = pack.copy(roomId = RoomId("!external:example.org"))
+        val events = mutableListOf<MessageComposerEvent>()
+        setSafeContent {
+            ComposerStickerTab(
+                aMessageComposerState(eventSink = { events.add(it) }).copy(
+                    canSendPackStickers = true,
+                    canPublishPersonalStickerPacks = true,
+                    stickerRoomId = roomId,
+                    stickerPacks = AsyncAction.Success(listOf(externalPack, pack)),
+                ),
+            )
+        }
+
+        onNode(hasText("Edit sticker description") and hasClickAction()).performClick()
+        onNode(hasText("Cat") and hasClickAction()).performClick()
+        onNode(hasText("Cat") and hasSetTextAction()).performTextReplacement("A waving cat")
+        onNodeWithText("Save").performClick()
+
+        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.EditRoomStickerDescription(pack, sticker, "A waving cat")) }
+    }
+
+    @Test
     fun `remove requires confirmation and only targets packs in the current room`() = runAndroidComposeUiTest {
         val roomId = RoomId("!current:example.org")
         val sticker = PackSticker("wave", "A wave", "mxc://example.org/sticker", null)

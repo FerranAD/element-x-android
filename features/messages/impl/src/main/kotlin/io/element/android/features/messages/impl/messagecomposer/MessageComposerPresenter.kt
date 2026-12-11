@@ -510,18 +510,29 @@ class MessageComposerPresenter(
                         }
                     }
                 }
-                is MessageComposerEvent.RenameRoomStickerPack -> {
+                is MessageComposerEvent.UpdateRoomStickerPack -> {
                     if (showEmojiPicker && canPublishPersonalStickerPacks && !isPublishingPersonalStickerPack && event.pack.roomId == room.roomId) {
                         isPublishingPersonalStickerPack = true
                         localCoroutineScope.launch {
                             try {
-                                room.renameStickerPack(event.pack.stateKey, event.pack.displayName, event.name).fold(
+                                val result = when (event) {
+                                    is MessageComposerEvent.RenameRoomStickerPack ->
+                                        room.renameStickerPack(event.pack.stateKey, event.pack.displayName, event.name)
+                                    is MessageComposerEvent.EditRoomStickerDescription ->
+                                        room.editStickerDescription(event.pack.stateKey, event.sticker, event.description)
+                                }
+                                result.fold(
                                     onSuccess = {
                                         val current = (stickerPacks as? AsyncAction.Success)?.data
                                         if (current != null) {
                                             stickerPacks = AsyncAction.Success(current.map { pack ->
                                                 if (pack.roomId == room.roomId && pack.stateKey == event.pack.stateKey) {
-                                                    pack.copy(displayName = event.name)
+                                                    when (event) {
+                                                        is MessageComposerEvent.RenameRoomStickerPack -> pack.copy(displayName = event.name)
+                                                        is MessageComposerEvent.EditRoomStickerDescription -> pack.copy(stickers = pack.stickers.map {
+                                                            if (it.shortcode == event.sticker.shortcode) it.copy(body = event.description) else it
+                                                        })
+                                                    }
                                                 } else {
                                                     pack
                                                 }
@@ -529,7 +540,11 @@ class MessageComposerPresenter(
                                         }
                                     },
                                     onFailure = {
-                                        snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_rename_room_sticker_pack_failed))
+                                        val message = when (event) {
+                                            is MessageComposerEvent.RenameRoomStickerPack -> R.string.screen_room_rename_room_sticker_pack_failed
+                                            is MessageComposerEvent.EditRoomStickerDescription -> R.string.screen_room_edit_room_sticker_description_failed
+                                        }
+                                        snackbarDispatcher.post(SnackbarMessage(message))
                                     },
                                 )
                             } finally {

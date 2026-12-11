@@ -37,6 +37,9 @@ interface JoinedRoom : BaseRoom {
     suspend fun renameStickerPack(stateKey: String, previousName: String?, name: String): Result<Unit> =
         Result.failure(UnsupportedOperationException())
 
+    suspend fun editStickerDescription(stateKey: String, sticker: PackSticker, description: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException())
+
     suspend fun publishStickerPack(stateKey: String, contentJson: String): Result<Unit> =
         Result.failure(UnsupportedOperationException())
 

@@ -47,7 +47,12 @@ sealed interface MessageComposerEvent {
     data class SaveLocalSticker(val description: String) : MessageComposerEvent
     data object DismissLocalStickerDraft : MessageComposerEvent
     data class SendLocalSticker(val sticker: PackSticker) : MessageComposerEvent
-    data class RenameRoomStickerPack(val pack: StickerPack, val name: String) : MessageComposerEvent
+    sealed interface UpdateRoomStickerPack : MessageComposerEvent {
+        val pack: StickerPack
+    }
+
+    data class RenameRoomStickerPack(override val pack: StickerPack, val name: String) : UpdateRoomStickerPack
+    data class EditRoomStickerDescription(override val pack: StickerPack, val sticker: PackSticker, val description: String) : UpdateRoomStickerPack
     data class RemovePublishedStickerPack(val pack: StickerPack) : MessageComposerEvent
     data class PublishPersonalStickerPack(val packId: String) : MessageComposerEvent
     data class ImportPersonalStickerPack(val uri: Uri) : MessageComposerEvent
