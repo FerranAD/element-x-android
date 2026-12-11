@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.messagecomposer
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.net.Uri
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
@@ -49,6 +50,7 @@ import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
+import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.emoji.api.picker.EmojiPickerPresenter
 import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
@@ -123,6 +125,7 @@ import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
 @Suppress("LargeClass")
 @AssistedInject
 class MessageComposerPresenter(
+    @ApplicationContext private val context: Context,
     @Assisted private val navigator: MessagesNavigator,
     @Assisted private val timelineController: TimelineController,
     @Assisted private val threadRoot: ThreadId?,
@@ -360,6 +363,27 @@ class MessageComposerPresenter(
                     if (showEmojiPicker && room.info().isEncrypted == true) {
                         showEmojiPicker = false
                         privateStickerImagePicker.launch()
+                    }
+                }
+                is MessageComposerEvent.ImportPersonalStickerPack -> localCoroutineScope.launch {
+                    runCatchingExceptions {
+                        val pack = withContext(dispatchers.io) {
+                            requireNotNull(context.contentResolver.openInputStream(event.uri)).use(StickerPackDocument::read)
+                        }
+                        sessionPreferencesStore.createPersonalStickerPack(pack.name, pack.stickers)
+                    }.onFailure {
+                        snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_import_sticker_pack_failed))
+                    }
+                }
+                is MessageComposerEvent.ExportPersonalStickerPack -> localCoroutineScope.launch {
+                    runCatchingExceptions {
+                        withContext(dispatchers.io) {
+                            requireNotNull(context.contentResolver.openOutputStream(event.uri, "wt")).use {
+                                it.write(StickerPackDocument.encode(event.pack).encodeToByteArray())
+                            }
+                        }
+                    }.onFailure {
+                        snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_export_sticker_pack_failed))
                     }
                 }
                 is MessageComposerEvent.CreatePersonalStickerPack,

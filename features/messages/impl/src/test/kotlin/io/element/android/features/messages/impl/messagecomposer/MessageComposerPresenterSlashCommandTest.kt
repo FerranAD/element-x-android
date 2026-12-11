@@ -281,6 +281,7 @@ class MessageComposerPresenterSlashCommandTest {
         slashCommandService: SlashCommandService = FakeSlashCommandService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
     ) = MessageComposerPresenter(
+        context = mockk(),
         navigator = navigator,
         sessionCoroutineScope = this,
         threadRoot = threadRoot,

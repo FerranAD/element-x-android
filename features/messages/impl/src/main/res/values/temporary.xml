@@ -30,4 +30,8 @@
     <string name="screen_room_add_sticker_to_pack">Add to personal pack</string>
     <string name="a11y_move_sticker_up">Move %1$s up</string>
     <string name="a11y_move_sticker_down">Move %1$s down</string>
+    <string name="screen_room_import_sticker_pack">Import Matrix pack</string>
+    <string name="screen_room_export_sticker_pack">Export Matrix pack</string>
+    <string name="screen_room_import_sticker_pack_failed">Could not import this Matrix sticker pack.</string>
+    <string name="screen_room_export_sticker_pack_failed">Could not export this Matrix sticker pack.</string>
 </resources>

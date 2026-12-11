@@ -114,7 +114,7 @@ interface SessionPreferencesStore {
     suspend fun toggleFavouriteSticker(url: String)
 
     fun personalStickerPacks(): Flow<List<PersonalStickerPack>>
-    suspend fun createPersonalStickerPack(name: String)
+    suspend fun createPersonalStickerPack(name: String, stickers: List<PackSticker> = emptyList())
     suspend fun renamePersonalStickerPack(id: String, name: String)
     suspend fun deletePersonalStickerPack(id: String)
     suspend fun addPersonalPackSticker(id: String, sticker: PackSticker)

@@ -174,12 +174,15 @@ class DefaultSessionPreferencesStore(
         preferences.readPersonalStickerPacks().sortedBy { it.name.lowercase() }
     }
 
-    override suspend fun createPersonalStickerPack(name: String) {
+    override suspend fun createPersonalStickerPack(name: String, stickers: List<PackSticker>) {
         val trimmedName = validatePackName(name)
+        require(stickers.size <= 100)
+        stickers.forEach(::validatePersonalSticker)
         store.edit { preferences ->
             val packs = preferences.readPersonalStickerPacks()
             check(packs.size < 32)
-            val pack = PersonalStickerPack(UUID.randomUUID().toString(), trimmedName)
+            val pack = PersonalStickerPack(UUID.randomUUID().toString(), trimmedName, stickers.distinctBy(PackSticker::url))
+            if (pack.stickers.isNotEmpty()) preferences[personalPackStickersKey(pack.id)] = encodePersonalStickers(pack.stickers)
             preferences[personalStickerPacks] = (packs + pack).map { "${it.id}\n${it.name}" }.toSet()
         }
     }
@@ -204,8 +207,7 @@ class DefaultSessionPreferencesStore(
     }
 
     override suspend fun addPersonalPackSticker(id: String, sticker: PackSticker) {
-        require(sticker.url.startsWith("mxc://") && sticker.url.length <= 2048)
-        require(sticker.body.length <= 1024 && sticker.shortcode.length <= 128)
+        validatePersonalSticker(sticker)
         store.edit { preferences ->
             val pack = preferences.readPersonalStickerPacks().firstOrNull { it.id == id } ?: error("Pack missing")
             if (pack.stickers.none { it.url == sticker.url }) {
@@ -243,6 +245,11 @@ class DefaultSessionPreferencesStore(
                 PersonalStickerPack(id, record.substring(separator + 1), decodePersonalStickers(this[personalPackStickersKey(id)]))
             }
         }
+
+    private fun validatePersonalSticker(sticker: PackSticker) {
+        require(sticker.url.startsWith("mxc://") && sticker.url.length <= 2048)
+        require(sticker.body.length <= 1024 && sticker.shortcode.length <= 128)
+    }
 
     private fun validatePackName(name: String): String = name.trim().also {
         require(it.length in 1..80 && it.none(Char::isISOControl))

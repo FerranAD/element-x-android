@@ -155,8 +155,8 @@ class InMemorySessionPreferencesStore(
 
     override fun personalStickerPacks(): Flow<List<PersonalStickerPack>> = personalPacks
 
-    override suspend fun createPersonalStickerPack(name: String) {
-        val pack = PersonalStickerPack(java.util.UUID.randomUUID().toString(), name.trim())
+    override suspend fun createPersonalStickerPack(name: String, stickers: List<PackSticker>) {
+        val pack = PersonalStickerPack(java.util.UUID.randomUUID().toString(), name.trim(), stickers.distinctBy(PackSticker::url))
         personalPacks.update { it + pack }
     }
 

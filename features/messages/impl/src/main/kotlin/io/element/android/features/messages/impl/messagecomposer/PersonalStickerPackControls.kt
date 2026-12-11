@@ -4,6 +4,8 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +44,14 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
     if (!managing) return
 
     val pack = state.personalStickerPacks.find { it.id == editingId }
+    val importPack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { state.eventSink(MessageComposerEvent.ImportPersonalStickerPack(it)) }
+    }
+    val exportPack = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null && pack != null) {
+            state.eventSink(MessageComposerEvent.ExportPersonalStickerPack(pack, uri))
+        }
+    }
     val closeEditor = { editing = false }
     if (editing) {
         PersonalStickerPackEditor(
@@ -72,6 +82,7 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
             onRemoveSticker = { target, sticker ->
                 state.eventSink(MessageComposerEvent.RemovePersonalPackSticker(target.id, sticker.url))
             },
+            onExport = { exportPack.launch("sticker-pack.json") },
             onDismiss = closeEditor,
         )
     } else {
@@ -81,6 +92,10 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
             text = {
                 Column {
                     Text(stringResource(R.string.screen_room_personal_sticker_packs_local))
+                    TextButton(
+                        enabled = state.personalStickerPacks.size < 32,
+                        onClick = { importPack.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                    ) { Text(stringResource(R.string.screen_room_import_sticker_pack)) }
                     LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
                         items(state.personalStickerPacks, key = PersonalStickerPack::id) { current ->
                             TextButton(onClick = {
@@ -117,6 +132,7 @@ private fun PersonalStickerPackEditor(
     onSave: () -> Unit,
     onDelete: (PersonalStickerPack) -> Unit,
     onDismiss: () -> Unit,
+    onExport: () -> Unit = {},
     canSendStickers: Boolean = false,
     onSendSticker: (PackSticker) -> Unit = {},
     onMoveSticker: (PersonalStickerPack, PackSticker, Boolean) -> Unit = { _, _, _ -> },
@@ -180,6 +196,7 @@ private fun PersonalStickerPackEditor(
                             }
                         }
                     }
+                    TextButton(onClick = onExport) { Text(stringResource(R.string.screen_room_export_sticker_pack)) }
                     TextButton(onClick = { confirmingDelete = true }) { Text(stringResource(CommonStrings.action_delete)) }
                 }
             }

@@ -1853,6 +1853,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         emojiPickerPresenter: EmojiPickerPresenter = fakeEmojiPickerPresenter(),
         addRecentEmoji: AddRecentEmoji = AddRecentEmoji { Result.success(Unit) },
     ) = MessageComposerPresenter(
+        context = mockk(),
         navigator = navigator,
         sessionCoroutineScope = this,
         threadRoot = threadRoot,
