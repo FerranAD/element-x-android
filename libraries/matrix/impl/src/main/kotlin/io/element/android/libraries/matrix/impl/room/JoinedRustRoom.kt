@@ -105,6 +105,7 @@ class JoinedRustRoom(
     private val baseRoom: RustBaseRoom,
     private val innerSpaceService: InnerSpaceService,
     liveInnerTimeline: InnerTimeline,
+    private val stickerPackSubscriptionWriter: (suspend (String, String, Boolean) -> Unit)?,
     private val notificationSettingsService: NotificationSettingsService,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val systemClock: SystemClock,
@@ -114,6 +115,16 @@ class JoinedRustRoom(
     // Create a dispatcher for all room methods...
     private val roomDispatcher = coroutineDispatchers.io.limitedParallelism(32)
     private val innerRoom = baseRoom.innerRoom
+
+    override val canChangeStickerPackSubscriptions: Boolean
+        get() = stickerPackSubscriptionWriter != null
+
+    override suspend fun setStickerPackSubscribed(pack: StickerPack, subscribed: Boolean): Result<Unit> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            val writer = checkNotNull(stickerPackSubscriptionWriter)
+            writer(pack.roomId.value, pack.stateKey, subscribed)
+        }
+    }
 
     override suspend fun availableStickerPacks(): Result<List<StickerPack>> = withContext(roomDispatcher) {
         runCatchingExceptions {

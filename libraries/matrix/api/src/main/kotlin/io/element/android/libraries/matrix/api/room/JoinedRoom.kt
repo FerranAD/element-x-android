@@ -37,6 +37,11 @@ interface JoinedRoom : BaseRoom {
     /** Sticker packs available from this room, its Spaces, and the current account's enabled packs. */
     suspend fun availableStickerPacks(): Result<List<StickerPack>>
 
+    val canChangeStickerPackSubscriptions: Boolean get() = false
+
+    suspend fun setStickerPackSubscribed(pack: StickerPack, subscribed: Boolean): Result<Unit> =
+        Result.failure(UnsupportedOperationException())
+
     /**
      * A counter incremented every time a synced event is received on [liveTimeline], so callers can refresh data derived from the room.
      * It carries no meaning beyond "something changed", and is only updated while it has subscribers.

@@ -238,6 +238,7 @@ class MessageComposerPresenter(
 
         var stickerPacks by remember(showEmojiPicker) { mutableStateOf<AsyncAction<List<StickerPack>>>(AsyncAction.Uninitialized) }
         var isSendingSticker by remember { mutableStateOf(false) }
+        var isChangingStickerPackSubscription by remember { mutableStateOf(false) }
         val favouriteStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted == false) {
             remember { sessionPreferencesStore.favouriteStickerUrls() }.collectAsState(initial = emptyList()).value
         } else {
@@ -364,6 +365,33 @@ class MessageComposerPresenter(
                                 onSuccess = { AsyncAction.Success(it) },
                                 onFailure = { AsyncAction.Failure(it) },
                             )
+                        }
+                    }
+                }
+                is MessageComposerEvent.ToggleStickerPackSubscription -> {
+                    val pack = (stickerPacks as? AsyncAction.Success)?.data?.firstOrNull {
+                        it.roomId == event.pack.roomId && it.stateKey == event.pack.stateKey
+                    }
+                    if (showEmojiPicker && room.canChangeStickerPackSubscriptions && !isChangingStickerPackSubscription && pack != null) {
+                        isChangingStickerPackSubscription = true
+                        localCoroutineScope.launch {
+                            try {
+                                val subscribed = !pack.isSubscribed
+                                room.setStickerPackSubscribed(pack, subscribed)
+                                    .onSuccess {
+                                        val current = (stickerPacks as? AsyncAction.Success)?.data
+                                        if (current != null) {
+                                            stickerPacks = AsyncAction.Success(current.map {
+                                                if (it.roomId == pack.roomId && it.stateKey == pack.stateKey) it.copy(isSubscribed = subscribed) else it
+                                            })
+                                        }
+                                    }
+                                    .onFailure {
+                                        snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_sticker_subscription_failed))
+                                    }
+                            } finally {
+                                isChangingStickerPackSubscription = false
+                            }
                         }
                     }
                 }
@@ -530,6 +558,8 @@ class MessageComposerPresenter(
             canChoosePrivateStickerImage = roomInfo.isEncrypted == true,
             canSendPackStickers = roomInfo.isEncrypted == false,
             isSendingSticker = isSendingSticker,
+            canChangeStickerPackSubscriptions = room.canChangeStickerPackSubscriptions,
+            isChangingStickerPackSubscription = isChangingStickerPackSubscription,
             favouriteStickerUrls = favouriteStickerUrls,
             recentStickerUrls = recentStickerUrls,
         )

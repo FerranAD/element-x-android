@@ -142,6 +142,19 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                                     )
                                 }
                                 pack.attribution?.let { Text(it, style = ElementTheme.typography.fontBodySmRegular) }
+                                if (state.canChangeStickerPackSubscriptions) {
+                                    TextButton(
+                                        onClick = { state.eventSink(MessageComposerEvent.ToggleStickerPackSubscription(pack)) },
+                                        enabled = !state.isChangingStickerPackSubscription,
+                                    ) {
+                                        val action = if (pack.isSubscribed) {
+                                            R.string.screen_room_unsubscribe_sticker_pack
+                                        } else {
+                                            R.string.screen_room_subscribe_sticker_pack
+                                        }
+                                        Text(stringResource(action))
+                                    }
+                                }
                             }
                         }
                         stickerItems(pack.stickers, state)
@@ -228,6 +241,10 @@ internal class ComposerStickerTabPreviewProvider : PreviewParameterProvider<Mess
         openTabState.copy(canSendPackStickers = false),
         openTabState.copy(
             stickerPacks = AsyncAction.Success(listOf(pack, pack.copy(stateKey = "greetings", displayName = "Greetings"))),
+        ),
+        openTabState.copy(
+            stickerPacks = AsyncAction.Success(listOf(pack.copy(isSubscribed = true))),
+            canChangeStickerPackSubscriptions = true,
         ),
     )
 }

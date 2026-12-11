@@ -6,7 +6,7 @@ Apply `favourite-order.patch`, `cargo-lock.patch`, and `image-pack-subscriptions
 
 The [patched SDK workflow](../../.github/workflows/patched-matrix-sdk.yml) builds each native target on a separate runner and packages the verified four-ABI AAR as the `patched-matrix-sdk-android` Actions artifact. It runs on pull requests that touch these patches and on manual dispatch. The workflow uses read-only repository access. Use an artifact from the exact reviewed source revision when building a release.
 
-The [first successful hosted build](https://github.com/FerranAD/element-x-android/actions/runs/47913377800) compiled and packaged all four ABIs. The downloaded AAR passed `verify-aar.sh` locally and had SHA-256 `b5db6ab831e2b22fcdd45d8623d78cb7dfc392199af8b5824735c80d8eb32ebf`.
+The [first successful hosted build](https://github.com/FerranAD/element-x-android/actions/runs/47913377800) compiled and packaged all four ABIs. The downloaded AAR passed the favourite-order verifier at the time and had SHA-256 `b5db6ab831e2b22fcdd45d8623d78cb7dfc392199af8b5824735c80d8eb32ebf`.
 
 The local universal F-Droid debug APK passed signature verification. Its four Matrix SDK native libraries matched the verified AAR byte for byte.
 
@@ -26,7 +26,7 @@ done
 bash scripts/build-aar.sh -r -m sdk
 ```
 
-The AAR is written to `sdk/sdk-android/build/outputs/aar/sdk-android-release.aar`. Run `patches/matrix-rust-sdk/verify-aar.sh /path/to/sdk-android-release.aar` from the Element X checkout before using the AAR as a dependency. The verifier checks the generated favourite-order accessor and all four JNI libraries by default. Pass an ABI such as `x86_64` after the AAR path when verifying an emulator-only build. Build the Kotlin sources and native libraries from the same patched SDK revision because UniFFI checks their compatibility. [Upstream Android SDK release workflow](https://github.com/matrix-org/matrix-rust-components-kotlin/blob/7efd66f9a3ecbf5b1ac63c41a898fa1db2bd216e/.github/workflows/release_sdk_parallel.yml)
+The AAR is written to `sdk/sdk-android/build/outputs/aar/sdk-android-release.aar`. Run `patches/matrix-rust-sdk/verify-aar.sh /path/to/sdk-android-release.aar` from the Element X checkout before using the AAR as a dependency. The verifier checks the generated favourite-order and image-pack subscription bindings and all four JNI libraries by default. Pass an ABI such as `x86_64` after the AAR path when verifying an emulator-only build. Build the Kotlin sources and native libraries from the same patched SDK revision because UniFFI checks their compatibility. [Upstream Android SDK release workflow](https://github.com/matrix-org/matrix-rust-components-kotlin/blob/7efd66f9a3ecbf5b1ac63c41a898fa1db2bd216e/.github/workflows/release_sdk_parallel.yml)
 
 For an emulator smoke test, build just the emulator's ABI and copy the resulting AAR to `libraries/rustsdk/matrix-rust-sdk.aar` in the Element X checkout. This activates the existing local SDK override for debug builds. Add `-PusePatchedFavouriteOrder=true` to the Android Gradle command to compile the room-info mapper against the patched binding. Keep this file local. A single-ABI AAR is only suitable for a matching device or emulator. [Element X development setup](../../docs/_developer_onboarding.md#rust-sdk)
 

@@ -15,4 +15,7 @@
     <string name="screen_room_all_sticker_packs">All sticker packs</string>
     <string name="screen_room_choose_encrypted_sticker_image">Choose image to send encrypted</string>
     <string name="screen_room_sticker_pack_subscribed">Subscribed on this account</string>
+    <string name="screen_room_subscribe_sticker_pack">Subscribe to pack</string>
+    <string name="screen_room_unsubscribe_sticker_pack">Unsubscribe from pack</string>
+    <string name="screen_room_sticker_subscription_failed">Could not update the sticker pack subscription. Try again.</string>
 </resources>

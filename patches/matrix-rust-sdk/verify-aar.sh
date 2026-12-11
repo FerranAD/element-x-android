@@ -31,4 +31,10 @@ if ! grep -Fq 'java.lang.Double getFavouriteOrder();' <<< "$javap_output"; then
     exit 1
 fi
 
-printf 'Verified favourite order binding and native libraries for %s\n' "$*"
+javap_output=$("${JAVA_HOME:+$JAVA_HOME/bin/}javap" -classpath "$scratch/classes.jar" org.matrix.rustcomponents.sdk.Client)
+if ! grep -Fq 'setImagePackEnabledGlobally(java.lang.String, java.lang.String, boolean,' <<< "$javap_output"; then
+    echo "The SDK binding does not expose Client.setImagePackEnabledGlobally" >&2
+    exit 1
+fi
+
+printf 'Verified favourite order and image pack subscription bindings and native libraries for %s\n' "$*"

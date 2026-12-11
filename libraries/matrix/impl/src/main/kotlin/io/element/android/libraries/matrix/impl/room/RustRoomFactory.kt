@@ -49,6 +49,7 @@ import org.matrix.rustcomponents.sdk.RoomListService as InnerRoomListService
 import org.matrix.rustcomponents.sdk.SpaceService as InnerSpaceService
 
 class RustRoomFactory(
+    private val stickerPackSubscriptionWriter: (suspend (String, String, Boolean) -> Unit)?,
     private val sessionId: SessionId,
     private val deviceId: DeviceId,
     private val notificationSettingsService: NotificationSettingsService,
@@ -153,6 +154,7 @@ class RustRoomFactory(
                         JoinedRustRoom(
                             baseRoom = getBaseRoom(sdkRoom, roomInfo),
                             innerSpaceService = innerSpaceService,
+                            stickerPackSubscriptionWriter = stickerPackSubscriptionWriter,
                             notificationSettingsService = notificationSettingsService,
                             roomContentForwarder = roomContentForwarder,
                             liveInnerTimeline = timeline,

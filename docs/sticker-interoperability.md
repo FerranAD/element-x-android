@@ -18,7 +18,7 @@ The picker remembers up to 24 recently sent shared stickers per account on the d
 
 Touch and hold a sticker to add it to or remove it from **Favourite stickers**. The account stores up to 100 favourites on the device, with the newest first. Favourites appear where their source pack is available.
 
-The picker labels packs already subscribed on the current Matrix account. These subscriptions are synchronised as Matrix account data and apply across rooms. Creating or removing a subscription from Android is pending.
+The sticker picker shows which packs the current Matrix account subscribes to. Builds with the patched SDK let you subscribe or unsubscribe below each pack name. Subscriptions sync across devices through Matrix account data and make a shared pack available in other rooms where the sticker picker supports shared packs. Unsubscribing removes that account-wide availability. Packs may still appear in the source room or its Spaces.
 
 ## Local smoke test
 

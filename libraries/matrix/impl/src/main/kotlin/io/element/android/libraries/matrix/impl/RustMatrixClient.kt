@@ -80,6 +80,7 @@ import io.element.android.libraries.matrix.impl.room.history.map
 import io.element.android.libraries.matrix.impl.room.join.map
 import io.element.android.libraries.matrix.impl.room.location.map
 import io.element.android.libraries.matrix.impl.room.preview.RoomPreviewInfoMapper
+import io.element.android.libraries.matrix.impl.room.stickerPackSubscriptionWriter
 import io.element.android.libraries.matrix.impl.roomdirectory.RustRoomDirectoryService
 import io.element.android.libraries.matrix.impl.roomdirectory.map
 import io.element.android.libraries.matrix.impl.roomlist.RoomListFactory
@@ -276,6 +277,7 @@ class RustMatrixClient(
     private val roomInfoMapper = RoomInfoMapper()
 
     private val roomFactory = RustRoomFactory(
+        stickerPackSubscriptionWriter = innerClient.stickerPackSubscriptionWriter(),
         roomListService = roomListService,
         innerRoomListService = innerRoomListService,
         innerSpaceService = innerSpaceService,

@@ -99,6 +99,14 @@ class FakeJoinedRoom(
 
     override suspend fun availableStickerPacks(): Result<List<StickerPack>> = availableStickerPacksResult
 
+    var setStickerPackSubscribedLambda: ((StickerPack, Boolean) -> Result<Unit>)? = null
+
+    override val canChangeStickerPackSubscriptions: Boolean
+        get() = setStickerPackSubscribedLambda != null
+
+    override suspend fun setStickerPackSubscribed(pack: StickerPack, subscribed: Boolean): Result<Unit> =
+        checkNotNull(setStickerPackSubscribedLambda)(pack, subscribed)
+
     private val sendQueueUpdates = MutableSharedFlow<SendQueueUpdate>(extraBufferCapacity = 10)
 
     fun givenRoomMembersState(state: RoomMembersState) {

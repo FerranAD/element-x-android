@@ -37,6 +37,8 @@ data class MessageComposerState(
     val canChoosePrivateStickerImage: Boolean = false,
     val canSendPackStickers: Boolean = false,
     val isSendingSticker: Boolean = false,
+    val canChangeStickerPackSubscriptions: Boolean = false,
+    val isChangingStickerPackSubscription: Boolean = false,
     val favouriteStickerUrls: List<String> = emptyList(),
     val recentStickerUrls: List<String> = emptyList(),
 )

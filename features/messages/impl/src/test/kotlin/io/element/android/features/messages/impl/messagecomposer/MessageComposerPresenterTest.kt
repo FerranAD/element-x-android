@@ -759,6 +759,38 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `present - updates the shared sticker pack subscription in both directions`() = runTest {
+        val pack = StickerPack(A_ROOM_ID, "waves", "Waves", attribution = null, stickers = emptyList())
+        val changes = mutableListOf<Pair<StickerPack, Boolean>>()
+        val room = FakeJoinedRoom(typingNoticeResult = { Result.success(Unit) }).apply {
+            givenRoomInfo(aRoomInfo(isEncrypted = false))
+            availableStickerPacksResult = Result.success(listOf(pack))
+            setStickerPackSubscribedLambda = { target, subscribed ->
+                changes.add(target to subscribed)
+                Result.success(Unit)
+            }
+        }
+        val presenter = createPresenter(room = room, emojiPickerPresenter = fakeEmojiPickerPresenter(FakeEmojiPickerState(isReady = true)))
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.OpenEmojiPicker)
+            awaitItem().eventSink(MessageComposerEvent.LoadStickerPacks)
+            val loaded = consumeItemsUntilPredicate { it.stickerPacks.isSuccess() }.last()
+            assertThat(loaded.canChangeStickerPackSubscriptions).isTrue()
+            loaded.eventSink(MessageComposerEvent.ToggleStickerPackSubscription(pack))
+            val subscribedPack = pack.copy(isSubscribed = true)
+            val subscribed = consumeItemsUntilPredicate {
+                !it.isChangingStickerPackSubscription && it.stickerPacks == AsyncAction.Success(listOf(subscribedPack))
+            }.last()
+            subscribed.eventSink(MessageComposerEvent.ToggleStickerPackSubscription(subscribedPack))
+            consumeItemsUntilPredicate {
+                !it.isChangingStickerPackSubscription && it.stickerPacks == AsyncAction.Success(listOf(pack))
+            }
+            assertThat(changes).containsExactly(pack to true, subscribedPack to false).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - uses the image preview instead of shared stickers in encrypted rooms`() = runTest {
         val room = FakeJoinedRoom(typingNoticeResult = { Result.success(Unit) }).apply {
             givenRoomInfo(aRoomInfo(isEncrypted = true))
