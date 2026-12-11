@@ -208,27 +208,7 @@ class MessageComposerPresenter(
         val privateStickerImagePicker = mediaPickerProvider.registerGalleryImagePicker { uri ->
             if (uri != null && room.info().isEncrypted == true) {
                 localCoroutineScope.launch {
-                    var stagedImage: PrivateStickerImageValidator.StagedImage? = null
-                    var openedPreview = false
-                    try {
-                        runCatchingExceptions {
-                            val localMedia = withContext(dispatchers.io) {
-                                val image = privateStickerImageValidator.stage(uri).also { stagedImage = it }
-                                createLocalMedia(image.uri, image.mimeType)
-                            }
-                            if (room.info().isEncrypted == true) {
-                                val attachment = Attachment.Media(localMedia, sendAsFile = false)
-                                val reply = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
-                                navigator.navigateToPreviewAttachments(persistentListOf(attachment), reply)
-                                openedPreview = true
-                                resetComposerModeAfterAttaching()
-                            }
-                        }.onFailure {
-                            snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_private_sticker_image_invalid))
-                        }
-                    } finally {
-                        if (!openedPreview) stagedImage?.file?.delete()
-                    }
+                    previewValidatedSticker(uri) { room.info().isEncrypted == true }
                 }
             }
         }
@@ -264,6 +244,10 @@ class MessageComposerPresenter(
         }
 
         var stickerPacks by remember(showEmojiPicker) { mutableStateOf<AsyncAction<List<StickerPack>>>(AsyncAction.Uninitialized) }
+        var localStickerDraft by remember { mutableStateOf<LocalStickerDraft?>(null) }
+        DisposableEffect(Unit) {
+            onDispose { localStickerDraft?.image?.file?.delete() }
+        }
         var receivedStickerToSave by remember { mutableStateOf<PackSticker?>(null) }
         val personalStickerPacks = if (showEmojiPicker || receivedStickerToSave != null) {
             remember { sessionPreferencesStore.personalStickerPacks() }.collectAsState(initial = emptyList()).value
@@ -414,6 +398,56 @@ class MessageComposerPresenter(
                             snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_personal_pack_edit_failed))
                         }
                     }
+                    }
+                }
+                is MessageComposerEvent.PreviewLocalSticker -> localCoroutineScope.launch {
+                    var staged: PrivateStickerImageValidator.StagedImage? = null
+                    try {
+                        runCatchingExceptions {
+                            withContext(dispatchers.io) {
+                                privateStickerImageValidator.stage(event.uri).also { staged = it }
+                            }
+                            localStickerDraft?.image?.file?.delete()
+                            localStickerDraft = LocalStickerDraft(event.packId, checkNotNull(staged))
+                            staged = null
+                        }.onFailure {
+                            snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_private_sticker_image_invalid))
+                        }
+                    } finally {
+                        staged?.file?.delete()
+                    }
+                }
+                is MessageComposerEvent.SaveLocalSticker -> {
+                    val draft = localStickerDraft
+                    localStickerDraft = null
+                    if (draft != null) {
+                        localCoroutineScope.launch {
+                            try {
+                                runCatchingExceptions {
+                                    withContext(dispatchers.io) {
+                                        sessionPreferencesStore.saveLocalSticker(draft.packId, draft.image.file, draft.image.mimeType, event.description)
+                                    }
+                                }.onFailure {
+                                    snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_personal_pack_edit_failed))
+                                }
+                            } finally {
+                                draft.image.file.delete()
+                            }
+                        }
+                    }
+                }
+                MessageComposerEvent.DismissLocalStickerDraft -> {
+                    localStickerDraft?.image?.file?.delete()
+                    localStickerDraft = null
+                }
+                is MessageComposerEvent.SendLocalSticker -> {
+                    val file = sessionPreferencesStore.localStickerFile(event.sticker.url)
+                    if (showEmojiPicker && file != null && room.info().isEncrypted != null) {
+                        localCoroutineScope.launch {
+                            if (previewValidatedSticker(Uri.fromFile(file)) { room.info().isEncrypted != null }) {
+                                showEmojiPicker = false
+                            }
+                        }
                     }
                 }
                 is MessageComposerEvent.ImportPersonalStickerPack -> localCoroutineScope.launch {
@@ -664,6 +698,8 @@ class MessageComposerPresenter(
             slashCommandAction = slashCommandAction.value,
             eventSink = ::handleEvent,
             stickerPacks = stickerPacks,
+            localStickerDraft = localStickerDraft,
+            localStickerFile = sessionPreferencesStore::localStickerFile,
             personalStickerPacks = personalStickerPacks,
             receivedStickerToSave = receivedStickerToSave,
             canChoosePrivateStickerImage = roomInfo.isEncrypted == true,
@@ -887,6 +923,31 @@ class MessageComposerPresenter(
             name = null,
             formattedFileSize = null,
         )
+    }
+
+    private suspend fun previewValidatedSticker(uri: Uri, canPreview: () -> Boolean): Boolean {
+        var stagedImage: PrivateStickerImageValidator.StagedImage? = null
+        var openedPreview = false
+        try {
+            runCatchingExceptions {
+                val localMedia = withContext(dispatchers.io) {
+                    val image = privateStickerImageValidator.stage(uri).also { stagedImage = it }
+                    createLocalMedia(image.uri, image.mimeType)
+                }
+                if (canPreview()) {
+                    val attachment = Attachment.Media(localMedia, sendAsFile = false)
+                    val reply = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
+                    navigator.navigateToPreviewAttachments(persistentListOf(attachment), reply)
+                    openedPreview = true
+                    resetComposerModeAfterAttaching()
+                }
+            }.onFailure {
+                snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_private_sticker_image_invalid))
+            }
+            return openedPreview
+        } finally {
+            if (!openedPreview) stagedImage?.file?.delete()
+        }
     }
 
     private fun CoroutineScope.handlePickedMedia(

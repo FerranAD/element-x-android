@@ -6,6 +6,10 @@ package io.element.android.libraries.preferences.api.store
 
 import io.element.android.libraries.matrix.api.room.PackSticker
 
+private val localStickerReference = Regex("local-sticker:([0-9a-f-]{36}\\.(png|jpg|webp|gif))")
+
+fun String.localStickerFileName(): String? = localStickerReference.matchEntire(this)?.groupValues?.get(1)
+
 /** A pack kept on this device for one Matrix account. */
 data class PersonalStickerPack(val id: String, val name: String, val stickers: List<PackSticker> = emptyList()) {
     fun editSticker(url: String, description: String, associatedEmoji: String): PersonalStickerPack {

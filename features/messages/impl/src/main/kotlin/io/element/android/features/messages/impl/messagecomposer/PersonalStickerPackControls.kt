@@ -4,10 +4,13 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -32,7 +36,9 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextField
 import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
+import io.element.android.libraries.preferences.api.store.localStickerFileName
 import io.element.android.libraries.ui.strings.CommonStrings
+import java.io.File
 
 @Composable
 internal fun PersonalStickerPackControls(state: MessageComposerState) {
@@ -53,8 +59,20 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
             state.eventSink(MessageComposerEvent.ExportPersonalStickerPack(pack, uri))
         }
     }
+    val chooseImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && pack != null) state.eventSink(MessageComposerEvent.PreviewLocalSticker(pack.id, uri))
+    }
     val closeEditor = { editing = false }
     if (editing) {
+        val draft = state.localStickerDraft?.takeIf { it.packId == editingId }
+        if (draft != null) {
+            LocalStickerSaveDialog(
+                draft = draft,
+                onSave = { state.eventSink(MessageComposerEvent.SaveLocalSticker(it)) },
+                onDismiss = { state.eventSink(MessageComposerEvent.DismissLocalStickerDraft) },
+            )
+            return
+        }
         val preview = pack?.stickers?.find { it.url == previewUrl }
         if (preview != null) {
             StickerPreviewDialog(
@@ -65,7 +83,13 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
                     previewUrl = null
                     managing = false
                     closeEditor()
-                    state.eventSink(MessageComposerEvent.SendSticker(preview))
+                    state.eventSink(
+                        if (preview.url.localStickerFileName() != null) {
+                            MessageComposerEvent.SendLocalSticker(preview)
+                        } else {
+                            MessageComposerEvent.SendSticker(preview)
+                        }
+                    )
                 },
             )
             return
@@ -88,6 +112,7 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
             },
             canPreviewStickers = state.canSendPackStickers,
             onPreviewSticker = { previewUrl = it.url },
+            onChooseImage = { chooseImage.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/gif")) },
             onEditSticker = { target, sticker, description, associatedEmoji ->
                 state.eventSink(MessageComposerEvent.EditPersonalPackSticker(target.id, sticker.url, description, associatedEmoji))
             },
@@ -149,6 +174,7 @@ private fun PersonalStickerPackEditor(
     onDismiss: () -> Unit,
     onExport: () -> Unit = {},
     canPreviewStickers: Boolean = false,
+    onChooseImage: () -> Unit = {},
     onPreviewSticker: (PackSticker) -> Unit = {},
     onEditSticker: (PersonalStickerPack, PackSticker, String, String) -> Unit = { _, _, _, _ -> },
     onMoveSticker: (PersonalStickerPack, PackSticker, Boolean) -> Unit = { _, _, _ -> },
@@ -198,12 +224,15 @@ private fun PersonalStickerPackEditor(
                     singleLine = true,
                 )
                 if (existingPack != null) {
+                    TextButton(onClick = onChooseImage, enabled = existingPack.stickers.size < 100) {
+                        Text(stringResource(R.string.screen_room_add_local_sticker))
+                    }
                     LazyColumn(modifier = Modifier.heightIn(max = 160.dp)) {
                         itemsIndexed(existingPack.stickers, key = { _, sticker -> sticker.url }) { index, sticker ->
                             Column {
                                 Row {
                                     TextButton(
-                                        enabled = canPreviewStickers,
+                                        enabled = canPreviewStickers || sticker.url.localStickerFileName() != null,
                                         onClick = { onPreviewSticker(sticker) },
                                         modifier = Modifier.weight(1f),
                                     ) { Text(sticker.body.ifBlank { sticker.shortcode }) }
@@ -262,6 +291,40 @@ private fun PersonalStickerPackEditor(
 }
 
 @Composable
+private fun LocalStickerSaveDialog(draft: LocalStickerDraft, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var description by rememberSaveable(draft.image.uri.toString()) { mutableStateOf("") }
+    val defaultDescription = stringResource(R.string.screen_room_local_sticker_unnamed)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.screen_room_add_local_sticker)) },
+        text = {
+            Column {
+                AsyncImage(
+                    model = draft.image.uri,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxWidth().height(144.dp),
+                )
+                TextField(
+                    value = description,
+                    onValueChange = { description = it.take(1024) },
+                    label = stringResource(CommonStrings.common_description),
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = description.trim().none(Char::isISOControl),
+                onClick = { onSave(description.ifBlank { defaultDescription }) },
+            ) { Text(stringResource(CommonStrings.action_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
+        },
+    )
+}
+
+@Composable
 private fun StickerDetailsDialog(
     description: String,
     onDescriptionChange: (String) -> Unit,
@@ -300,6 +363,16 @@ private fun StickerDetailsDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
         },
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun LocalStickerSaveDialogPreview() = ElementPreview {
+    LocalStickerSaveDialog(
+        draft = LocalStickerDraft("pack", PrivateStickerImageValidator.StagedImage(File("preview.png"), Uri.EMPTY, "image/png")),
+        onSave = {},
+        onDismiss = {},
     )
 }
 

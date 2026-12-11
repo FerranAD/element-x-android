@@ -36,6 +36,10 @@ sealed interface MessageComposerEvent {
     data object DismissReceivedStickerPackChooser : MessageComposerEvent
     data class SaveReceivedStickerToPack(val packId: String?) : MessageComposerEvent
     data class AddPersonalPackSticker(val packId: String, val sticker: PackSticker) : MessageComposerEvent
+    data class PreviewLocalSticker(val packId: String, val uri: Uri) : MessageComposerEvent
+    data class SaveLocalSticker(val description: String) : MessageComposerEvent
+    data object DismissLocalStickerDraft : MessageComposerEvent
+    data class SendLocalSticker(val sticker: PackSticker) : MessageComposerEvent
     data class ImportPersonalStickerPack(val uri: Uri) : MessageComposerEvent
     data class ExportPersonalStickerPack(val pack: PersonalStickerPack, val uri: Uri) : MessageComposerEvent
     data class EditPersonalPackSticker(

@@ -19,6 +19,7 @@ import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.wysiwyg.display.TextDisplay
 import kotlinx.collections.immutable.ImmutableList
+import java.io.File
 
 @Stable
 data class MessageComposerState(
@@ -36,6 +37,8 @@ data class MessageComposerState(
     val slashCommandAction: AsyncAction<Unit>,
     val eventSink: (MessageComposerEvent) -> Unit,
     val receivedStickerToSave: PackSticker? = null,
+    val localStickerDraft: LocalStickerDraft? = null,
+    val localStickerFile: (String) -> File? = { null },
     val personalStickerPacks: List<PersonalStickerPack> = emptyList(),
     val stickerPacks: AsyncAction<List<StickerPack>> = AsyncAction.Uninitialized,
     val canChoosePrivateStickerImage: Boolean = false,
@@ -52,3 +55,5 @@ sealed interface ComposerEmojiPickerState {
     data object Loading : ComposerEmojiPickerState
     data class Shown(val state: EmojiPickerState) : ComposerEmojiPickerState
 }
+
+data class LocalStickerDraft(val packId: String, val image: PrivateStickerImageValidator.StagedImage)

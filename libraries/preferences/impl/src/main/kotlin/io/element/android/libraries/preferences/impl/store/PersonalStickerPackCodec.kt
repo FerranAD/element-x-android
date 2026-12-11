@@ -6,6 +6,7 @@ package io.element.android.libraries.preferences.impl.store
 
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.room.PackSticker
+import io.element.android.libraries.preferences.api.store.localStickerFileName
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -43,7 +44,7 @@ internal fun decodePersonalStickers(value: String?): List<PackSticker> {
     }
     return array.orEmpty().mapNotNull { element ->
         val sticker = element as? JsonObject ?: return@mapNotNull null
-        val url = sticker.text("url")?.takeIf { it.startsWith("mxc://") } ?: return@mapNotNull null
+        val url = sticker.text("url")?.takeIf { it.startsWith("mxc://") || it.localStickerFileName() != null } ?: return@mapNotNull null
         PackSticker(
             shortcode = sticker.text("shortcode").orEmpty(),
             body = sticker.text("body").orEmpty(),

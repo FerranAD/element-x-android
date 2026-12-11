@@ -25,6 +25,7 @@ import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
+import io.element.android.libraries.preferences.api.store.localStickerFileName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -61,6 +62,7 @@ class DefaultSessionPreferencesStore(
     private val compressMediaPreset = stringPreferencesKey("compressMediaPreset")
 
     private val dataStoreFile = storeFile(context, sessionId)
+    private val localStickerDirectory by lazy { File(context.noBackupFilesDir, "stickers/${dataStoreFile.name}") }
     private val store = PreferenceDataStoreFactory.create(
         scope = sessionCoroutineScope,
         migrations = listOf(
@@ -198,11 +200,51 @@ class DefaultSessionPreferencesStore(
     }
 
     override suspend fun deletePersonalStickerPack(id: String) {
+        var removed: List<PackSticker> = emptyList()
         store.edit { preferences ->
-            preferences.remove(personalPackStickersKey(id))
+            val key = personalPackStickersKey(id)
+            removed = decodePersonalStickers(preferences[key])
+            preferences.remove(key)
             preferences[personalStickerPacks] = preferences[personalStickerPacks].orEmpty().filterNot {
                 it.substringBefore('\n') == id
             }.toSet()
+        }
+        removed.forEach { localStickerFile(it.url)?.delete() }
+    }
+
+    override fun localStickerFile(reference: String): File? = reference.localStickerFileName()?.let { File(localStickerDirectory, it) }
+
+    override suspend fun saveLocalSticker(id: String, image: File, mimeType: String, description: String) {
+        val extension = when (mimeType) {
+            "image/png" -> "png"
+            "image/jpeg" -> "jpg"
+            "image/webp" -> "webp"
+            "image/gif" -> "gif"
+            else -> error("Unsupported sticker image type")
+        }
+        val body = description.trim()
+        require(body.length in 1..1024 && body.none(Char::isISOControl))
+        require(image.length() in 1..8 * 1024 * 1024)
+        val uuid = UUID.randomUUID().toString()
+        val reference = "local-sticker:$uuid.$extension"
+        val target = checkNotNull(localStickerFile(reference))
+        store.edit { preferences ->
+            val packs = preferences.readPersonalStickerPacks()
+            val pack = packs.firstOrNull { it.id == id } ?: error("Pack missing")
+            check(pack.stickers.size < 100)
+            val active = packs.flatMap { it.stickers }.mapNotNull { it.url.localStickerFileName() }.toSet()
+            localStickerDirectory.mkdirs()
+            localStickerDirectory.listFiles()?.filter { it.name !in active }?.forEach { it.delete() }
+            val used = active.sumOf { File(localStickerDirectory, it).length() }
+            check(used + image.length() <= 64L * 1024 * 1024)
+            try {
+                image.copyTo(target)
+            } catch (e: Exception) {
+                target.delete()
+                throw e
+            }
+            val sticker = PackSticker(uuid, body, reference, null)
+            preferences[personalPackStickersKey(id)] = encodePersonalStickers(pack.stickers + sticker)
         }
     }
 
@@ -234,11 +276,15 @@ class DefaultSessionPreferencesStore(
     }
 
     override suspend fun removePersonalPackSticker(id: String, url: String) {
+        var removed = false
         store.edit { preferences ->
             val key = personalPackStickersKey(id)
-            val stickers = decodePersonalStickers(preferences[key]).filterNot { it.url == url }
+            val existing = decodePersonalStickers(preferences[key])
+            val stickers = existing.filterNot { it.url == url }
+            removed = existing.size != stickers.size
             if (stickers.isEmpty()) preferences.remove(key) else preferences[key] = encodePersonalStickers(stickers)
         }
+        if (removed) localStickerFile(url)?.delete()
     }
 
     private fun personalPackStickersKey(id: String) = stringPreferencesKey("personalStickers_$id")
@@ -265,6 +311,7 @@ class DefaultSessionPreferencesStore(
 
     override suspend fun clear() {
         dataStoreFile.safeDelete()
+        localStickerDirectory.deleteRecursively()
     }
 
     private suspend fun <T> update(key: Preferences.Key<T>, value: T) {

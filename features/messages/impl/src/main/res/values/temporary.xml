@@ -40,4 +40,7 @@
     <string name="screen_room_edit_sticker_details">Edit sticker details</string>
     <string name="screen_room_local_sticker_pack_title">%1$s (on this device)</string>
     <string name="screen_room_sticker_associated_emoji">Associated emoji (optional)</string>
+    <string name="screen_room_add_local_sticker">Add image from this device</string>
+    <string name="screen_room_preview_local_sticker_attachment">Preview as image attachment</string>
+    <string name="screen_room_local_sticker_unnamed">Saved image</string>
 </resources>

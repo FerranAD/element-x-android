@@ -60,7 +60,7 @@ internal object StickerPackDocument {
         })
         put("images", buildJsonObject {
             val used = mutableSetOf<String>()
-            pack.stickers.forEachIndexed { index, sticker ->
+            pack.stickers.filter { it.url.startsWith("mxc://") }.forEachIndexed { index, sticker ->
                 var key = sticker.shortcode.ifBlank { "sticker_${index + 1}" }
                 var suffix = 1
                 while (!used.add(key)) key = "sticker_${index + 1}_${suffix++}"

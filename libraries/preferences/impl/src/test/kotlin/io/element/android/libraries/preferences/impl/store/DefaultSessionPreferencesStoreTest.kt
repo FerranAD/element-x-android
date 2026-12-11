@@ -34,6 +34,7 @@ class DefaultSessionPreferencesStoreTest {
         val context = mockk<Context>()
         every { context.applicationContext } returns context
         every { context.filesDir } returns filesDir
+        every { context.noBackupFilesDir } returns filesDir
         val alice = UserId("@alice:example.org")
         val bob = UserId("@bob:example.net")
         val sticker = "mxc://example.org/sticker"
@@ -46,6 +47,7 @@ class DefaultSessionPreferencesStoreTest {
         )
         val otherSticker = packSticker.copy(url = "mxc://example.org/other")
         val describedSticker = otherSticker.copy(body = "A friendly wave", associatedEmoji = "👋")
+        val source = temporaryFolder.newFile().apply { writeText("validated test image bytes") }
         val firstJob = Job()
         try {
             val store = DefaultSessionPreferencesStore(context, alice, CoroutineScope(firstJob + Dispatchers.IO))
@@ -63,6 +65,9 @@ class DefaultSessionPreferencesStoreTest {
             store.editPersonalPackSticker(pack.id, otherSticker.url, "  A friendly wave  ", " 👋 ")
             store.renamePersonalStickerPack(pack.id, "Renamed pack")
             assertThat(store.personalStickerPacks().first()).containsExactly(pack.copy(name = "Renamed pack", stickers = listOf(describedSticker, packSticker)))
+            store.createPersonalStickerPack("Local images")
+            val localPack = store.personalStickerPacks().first().first { it.name == "Local images" }
+            store.saveLocalSticker(localPack.id, source, "image/png", "Local image")
         } finally {
             firstJob.cancelAndJoin()
         }
@@ -77,6 +82,15 @@ class DefaultSessionPreferencesStoreTest {
             assertThat(other.recentStickerUrls().first()).isEmpty()
             assertThat(other.favouriteStickerUrls().first()).isEmpty()
             assertThat(other.personalStickerPacks().first()).isEmpty()
+            val localPack = reopened.personalStickerPacks().first().first { it.name == "Local images" }
+            val localSticker = localPack.stickers.single()
+            val localFile = checkNotNull(reopened.localStickerFile(localSticker.url))
+            assertThat(localFile.readBytes()).isEqualTo(source.readBytes())
+            assertThat(other.localStickerFile(localSticker.url)?.exists()).isFalse()
+            assertThat(reopened.localStickerFile("local-sticker:../secret.png")).isNull()
+            reopened.removePersonalPackSticker(localPack.id, localSticker.url)
+            assertThat(localFile.exists()).isFalse()
+            reopened.deletePersonalStickerPack(localPack.id)
             val pack = reopened.personalStickerPacks().first().single()
             assertThat(pack.name).isEqualTo("Renamed pack")
             assertThat(pack.stickers).containsExactly(describedSticker, packSticker).inOrder()

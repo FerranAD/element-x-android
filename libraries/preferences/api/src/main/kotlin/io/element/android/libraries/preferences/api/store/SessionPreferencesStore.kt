@@ -10,6 +10,7 @@ package io.element.android.libraries.preferences.api.store
 
 import io.element.android.libraries.matrix.api.room.PackSticker
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 
 /**
  * Local, per-session user preferences, stored on the device only and never synced to the homeserver.
@@ -117,6 +118,11 @@ interface SessionPreferencesStore {
     suspend fun createPersonalStickerPack(name: String, stickers: List<PackSticker> = emptyList())
     suspend fun renamePersonalStickerPack(id: String, name: String)
     suspend fun deletePersonalStickerPack(id: String)
+    fun localStickerFile(reference: String): File? = null
+    suspend fun saveLocalSticker(id: String, image: File, mimeType: String, description: String) {
+        error("Local sticker storage unavailable")
+    }
+
     suspend fun addPersonalPackSticker(id: String, sticker: PackSticker)
     suspend fun editPersonalPackSticker(id: String, url: String, description: String, associatedEmoji: String)
     suspend fun movePersonalPackSticker(id: String, url: String, earlier: Boolean)

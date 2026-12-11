@@ -60,6 +60,7 @@ import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
+import io.element.android.libraries.preferences.api.store.localStickerFileName
 import io.element.android.libraries.ui.strings.CommonStrings
 
 @Composable
@@ -80,6 +81,13 @@ private fun SharedStickerPacks(state: MessageComposerState) {
                     Text(stringResource(R.string.screen_room_choose_encrypted_sticker_image))
                 }
             }
+        }
+        if (state.canChoosePrivateStickerImage) {
+            val localPacks = state.personalStickerPacks.mapNotNull { pack ->
+                val local = pack.stickers.filter { it.url.localStickerFileName() != null }
+                if (local.isEmpty()) null else pack.copy(stickers = local)
+            }
+            if (localPacks.isNotEmpty()) StickerPackGrid(state, emptyList(), localPacks)
         }
         return
     }
@@ -266,12 +274,18 @@ private fun LazyGridScope.stickerItems(stickers: List<PackSticker>, state: Messa
                     enabled = !state.isSendingSticker,
                     onLongClickLabel = stringResource(R.string.screen_room_preview_sticker),
                     onLongClick = { onPreview(sticker) },
-                    onClick = { state.eventSink(MessageComposerEvent.SendSticker(sticker)) },
+                    onClick = {
+                        if (sticker.url.localStickerFileName() != null) {
+                            onPreview(sticker)
+                        } else {
+                            state.eventSink(MessageComposerEvent.SendSticker(sticker))
+                        }
+                    },
                 )
                 .padding(4.dp),
         ) {
             AsyncImage(
-                model = MediaRequestData(MediaSource(sticker.url), MediaRequestData.Kind.Content),
+                model = stickerImageModel(sticker, state),
                 contentDescription = sticker.body.ifBlank { sticker.shortcode },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -293,9 +307,16 @@ internal fun StickerPreviewDialog(
     onDismiss: () -> Unit,
     onSend: () -> Unit = {
         onDismiss()
-        state.eventSink(MessageComposerEvent.SendSticker(sticker))
+        state.eventSink(
+            if (sticker.url.localStickerFileName() != null) {
+                MessageComposerEvent.SendLocalSticker(sticker)
+            } else {
+                MessageComposerEvent.SendSticker(sticker)
+            }
+        )
     },
 ) {
+    val isLocal = sticker.url.localStickerFileName() != null
     val favouriteAction = if (sticker.url in state.favouriteStickerUrls) {
         R.string.screen_room_remove_favourite_sticker
     } else {
@@ -307,14 +328,16 @@ internal fun StickerPreviewDialog(
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 AsyncImage(
-                    model = MediaRequestData(MediaSource(sticker.url), MediaRequestData.Kind.Content),
+                    model = stickerImageModel(sticker, state),
                     contentDescription = null,
                     modifier = Modifier.fillMaxWidth().height(160.dp),
                 )
-                TextButton(onClick = { state.eventSink(MessageComposerEvent.ToggleFavouriteSticker(sticker)) }) {
-                    Text(stringResource(favouriteAction))
+                if (!isLocal) {
+                    TextButton(onClick = { state.eventSink(MessageComposerEvent.ToggleFavouriteSticker(sticker)) }) {
+                        Text(stringResource(favouriteAction))
+                    }
                 }
-                if (state.personalStickerPacks.isNotEmpty()) {
+                if (!isLocal && state.personalStickerPacks.isNotEmpty()) {
                     var choosingPack by rememberSaveable { mutableStateOf(false) }
                     Box {
                         TextButton(onClick = { choosingPack = true }) {
@@ -338,10 +361,10 @@ internal fun StickerPreviewDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = state.canSendPackStickers && !state.isSendingSticker,
+                enabled = (state.canSendPackStickers || (isLocal && state.canChoosePrivateStickerImage)) && !state.isSendingSticker,
                 onClick = onSend,
             ) {
-                Text(stringResource(CommonStrings.action_send))
+                Text(stringResource(if (isLocal) R.string.screen_room_preview_local_sticker_attachment else CommonStrings.action_send))
             }
         },
         dismissButton = {
@@ -349,6 +372,13 @@ internal fun StickerPreviewDialog(
         },
     )
 }
+
+private fun stickerImageModel(sticker: PackSticker, state: MessageComposerState): Any? =
+    if (sticker.url.localStickerFileName() != null) {
+        state.localStickerFile(sticker.url)
+    } else {
+        MediaRequestData(MediaSource(sticker.url), MediaRequestData.Kind.Content)
+    }
 
 internal class ComposerStickerTabPreviewProvider : PreviewParameterProvider<MessageComposerState> {
     private val openTabState = aMessageComposerState().copy(canSendPackStickers = true)
