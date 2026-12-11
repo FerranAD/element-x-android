@@ -796,7 +796,11 @@ class MessageComposerPresenterTest : RobolectricTest() {
         val room = FakeJoinedRoom(typingNoticeResult = { Result.success(Unit) }).apply {
             givenRoomInfo(aRoomInfo(isEncrypted = true))
         }
-        val onPreview = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
+        val previewed = mutableListOf<Attachment>()
+        val onPreview = lambdaRecorder { attachments: ImmutableList<Attachment>, _: EventId? ->
+            previewed.addAll(attachments)
+            Unit
+        }
         val presenter = createPresenter(room = room, navigator = FakeMessagesNavigator(onPreviewAttachmentLambda = onPreview))
         presenter.test {
             awaitFirstItem().eventSink(MessageComposerEvent.OpenEmojiPicker)
@@ -808,6 +812,9 @@ class MessageComposerPresenterTest : RobolectricTest() {
             opened.eventSink(MessageComposerEvent.ChoosePrivateStickerImage)
             assertThat(awaitLastSequentialItem().emojiPickerState).isEqualTo(ComposerEmojiPickerState.Hidden)
             onPreview.assertions().isCalledOnce()
+            val media = (previewed.single() as Attachment.Media).localMedia
+            assertThat(media.uri.toString()).isEqualTo("content://preview/image.png")
+            assertThat(media.info.mimeType).isEqualTo("image/png")
         }
     }
 
@@ -818,7 +825,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         }
         val onPreview = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
         val validator = mockk<PrivateStickerImageValidator> {
-            every { validate(any<Uri>()) } throws IllegalArgumentException()
+            every { stage(any<Uri>()) } throws IllegalArgumentException()
         }
         val presenter = createPresenter(
             room = room,
@@ -1876,7 +1883,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         emojiPickerPresenter: EmojiPickerPresenter = fakeEmojiPickerPresenter(),
         addRecentEmoji: AddRecentEmoji = AddRecentEmoji { Result.success(Unit) },
         privateStickerImageValidator: PrivateStickerImageValidator = mockk {
-            every { validate(any<Uri>()) } returns "image/png"
+            every { stage(any<Uri>()) } returns PrivateStickerImageValidator.StagedImage(mockk(), Uri.parse("content://preview/image.png"), "image/png")
         },
     ) = MessageComposerPresenter(
         context = mockk(),

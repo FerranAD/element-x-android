@@ -208,12 +208,26 @@ class MessageComposerPresenter(
         val privateStickerImagePicker = mediaPickerProvider.registerGalleryImagePicker { uri ->
             if (uri != null && room.info().isEncrypted == true) {
                 localCoroutineScope.launch {
-                    runCatchingExceptions {
-                        withContext(dispatchers.io) { privateStickerImageValidator.validate(uri) }
-                    }.onSuccess { mimeType ->
-                        if (room.info().isEncrypted == true) handlePickedMedia(uri, mimeType)
-                    }.onFailure {
-                        snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_private_sticker_image_invalid))
+                    var stagedImage: PrivateStickerImageValidator.StagedImage? = null
+                    var openedPreview = false
+                    try {
+                        runCatchingExceptions {
+                            val localMedia = withContext(dispatchers.io) {
+                                val image = privateStickerImageValidator.stage(uri).also { stagedImage = it }
+                                createLocalMedia(image.uri, image.mimeType)
+                            }
+                            if (room.info().isEncrypted == true) {
+                                val attachment = Attachment.Media(localMedia, sendAsFile = false)
+                                val reply = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
+                                navigator.navigateToPreviewAttachments(persistentListOf(attachment), reply)
+                                openedPreview = true
+                                resetComposerModeAfterAttaching()
+                            }
+                        }.onFailure {
+                            snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_private_sticker_image_invalid))
+                        }
+                    } finally {
+                        if (!openedPreview) stagedImage?.file?.delete()
                     }
                 }
             }
