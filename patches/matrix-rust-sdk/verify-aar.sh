@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 set -euo pipefail
+export LC_ALL=C
 
 if (( $# < 1 )); then
     echo "Usage: $0 AAR [ABI ...]" >&2
@@ -37,12 +38,36 @@ if ! grep -Fq 'setImagePackEnabledGlobally(java.lang.String, java.lang.String, b
     exit 1
 fi
 
-subscription_symbol=uniffi_matrix_sdk_ffi_checksum_method_client_set_image_pack_enabled_globally
+subscription_method=uniffi_matrix_sdk_ffi_fn_method_client_set_image_pack_enabled_globally
+subscription_checksum=uniffi_matrix_sdk_ffi_checksum_method_client_set_image_pack_enabled_globally
 for abi in "$@"; do
-    unzip -p "$aar" "jni/$abi/libmatrix_sdk_ffi.so" > "$scratch/libmatrix_sdk_ffi.so"
-    if ! readelf --dyn-syms --wide "$scratch/libmatrix_sdk_ffi.so" | awk -v symbol="$subscription_symbol" '
-        $4 == "FUNC" && $7 != "UND" && $8 == symbol { found = 1 }
-        END { exit !found }
+    case "$abi" in
+        arm64-v8a) elf_class=ELF64; elf_machine=AArch64 ;;
+        armeabi-v7a) elf_class=ELF32; elf_machine=ARM ;;
+        x86) elf_class=ELF32; elf_machine='Intel 80386' ;;
+        x86_64) elf_class=ELF64; elf_machine='Advanced Micro Devices X86-64' ;;
+        *) echo "Unsupported Android ABI: $abi" >&2; exit 1 ;;
+    esac
+    library="$scratch/libmatrix_sdk_ffi.so"
+    unzip -p "$aar" "jni/$abi/libmatrix_sdk_ffi.so" > "$library"
+    if ! readelf -h "$library" | awk -v class="$elf_class" -v machine="$elf_machine" '
+        $1 == "Class:" && $2 == class { class_matches = 1 }
+        $1 == "Machine:" {
+            sub(/^[[:space:]]*Machine:[[:space:]]*/, "")
+            if ($0 == machine) machine_matches = 1
+        }
+        $1 == "Type:" && $2 == "DYN" { is_shared_object = 1 }
+        END { exit !(class_matches && machine_matches && is_shared_object) }
+    '; then
+        echo "The SDK native library for $abi is not a matching ELF shared object" >&2
+        exit 1
+    fi
+    if ! readelf --dyn-syms --wide "$library" | awk -v method="$subscription_method" -v checksum="$subscription_checksum" '
+        $4 == "FUNC" && $5 == "GLOBAL" && $6 == "DEFAULT" && $7 != "UND" {
+            if ($8 == method) method_found = 1
+            if ($8 == checksum) checksum_found = 1
+        }
+        END { exit !(method_found && checksum_found) }
     '; then
         echo "The SDK native library for $abi does not expose the image pack subscription binding" >&2
         exit 1
