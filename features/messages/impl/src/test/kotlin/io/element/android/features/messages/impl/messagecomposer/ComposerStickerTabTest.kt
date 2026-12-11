@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.architecture.AsyncAction
@@ -47,5 +48,25 @@ class ComposerStickerTabTest : RobolectricTest() {
         onNodeWithText("Send").performClick()
 
         runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.SendSticker(firstSticker)) }
+    }
+
+    @Test
+    fun `editing a saved sticker emits the selected pack and emoji`() = runAndroidComposeUiTest {
+        val sticker = PackSticker("wave", "A friendly wave", "mxc://example.org/wave", info = null, associatedEmoji = "👋")
+        val pack = PersonalStickerPack("greetings", "Greetings", listOf(sticker))
+        val events = mutableListOf<MessageComposerEvent>()
+        setSafeContent {
+            PersonalStickerPackControls(
+                aMessageComposerState(eventSink = { events.add(it) }).copy(personalStickerPacks = listOf(pack)),
+            )
+        }
+
+        onNodeWithText("Personal sticker packs").performClick()
+        onNodeWithText(pack.name).performClick()
+        onNodeWithContentDescription("Edit sticker details").performClick()
+        onNodeWithText("👋").performTextReplacement("💙")
+        onNodeWithText("Save").performClick()
+
+        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.EditPersonalPackSticker(pack.id, sticker.url, sticker.body, "💙")) }
     }
 }
