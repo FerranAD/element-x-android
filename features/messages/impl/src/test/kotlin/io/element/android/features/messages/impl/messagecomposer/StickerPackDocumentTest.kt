@@ -44,4 +44,18 @@ class StickerPackDocumentTest {
         assertThrows(IllegalArgumentException::class.java) { StickerPackDocument.read(external.byteInputStream()) }
         assertThrows(IllegalArgumentException::class.java) { StickerPackDocument.read(ByteArray(513 * 1024).inputStream()) }
     }
+
+    @Test
+    fun `room publication reuses its state key and excludes device images`() {
+        val matrix = PackSticker("wave", "A wave", "mxc://example.org/sticker", null)
+        val local = PackSticker("local", "My image", "local-sticker:00000000-0000-0000-0000-000000000001.png", null)
+        val pack = PersonalStickerPack("00000000-0000-0000-0000-000000000010", "Greetings", listOf(matrix, local))
+
+        val (key, content) = StickerPackDocument.forRoomPublication(pack)
+        assertThat(key).isEqualTo(StickerPackDocument.forRoomPublication(pack.copy(name = "Updated")).first)
+        assertThat(StickerPackDocument.read(content.byteInputStream()).stickers).containsExactly(matrix)
+        assertThrows(IllegalArgumentException::class.java) {
+            StickerPackDocument.forRoomPublication(pack.copy(stickers = listOf(local)))
+        }
+    }
 }

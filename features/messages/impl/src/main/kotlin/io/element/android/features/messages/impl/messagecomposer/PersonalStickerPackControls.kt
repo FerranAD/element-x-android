@@ -123,6 +123,8 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
                 state.eventSink(MessageComposerEvent.RemovePersonalPackSticker(target.id, sticker.url))
             },
             onExport = { exportPack.launch("sticker-pack.json") },
+            canPublish = state.canPublishPersonalStickerPacks && !state.isPublishingPersonalStickerPack,
+            onPublish = { state.eventSink(MessageComposerEvent.PublishPersonalStickerPack(it.id)) },
             onDismiss = closeEditor,
         )
     } else {
@@ -173,6 +175,8 @@ private fun PersonalStickerPackEditor(
     onDelete: (PersonalStickerPack) -> Unit,
     onDismiss: () -> Unit,
     onExport: () -> Unit = {},
+    canPublish: Boolean = false,
+    onPublish: (PersonalStickerPack) -> Unit = {},
     canPreviewStickers: Boolean = false,
     onChooseImage: () -> Unit = {},
     onPreviewSticker: (PackSticker) -> Unit = {},
@@ -195,6 +199,18 @@ private fun PersonalStickerPackEditor(
                 describingUrl = null
             },
             onDismiss = { describingUrl = null },
+        )
+        return
+    }
+    var confirmingPublish by rememberSaveable(existingPack?.id) { mutableStateOf(false) }
+    if (confirmingPublish && existingPack != null) {
+        PublishStickerPackDialog(
+            onPublish = {
+                confirmingPublish = false
+                onPublish(existingPack)
+            },
+            onDismiss = { confirmingPublish = false },
+            enabled = canPublish,
         )
         return
     }
@@ -273,6 +289,11 @@ private fun PersonalStickerPackEditor(
                             }
                         }
                     }
+                    if (canPublish && existingPack.stickers.any { it.url.startsWith("mxc://") }) {
+                        TextButton(onClick = { confirmingPublish = true }) {
+                            Text(stringResource(R.string.screen_room_publish_sticker_pack))
+                        }
+                    }
                     TextButton(onClick = onExport) { Text(stringResource(R.string.screen_room_export_sticker_pack)) }
                     TextButton(onClick = { confirmingDelete = true }) { Text(stringResource(CommonStrings.action_delete)) }
                 }
@@ -288,6 +309,29 @@ private fun PersonalStickerPackEditor(
             TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
         },
     )
+}
+
+@Composable
+private fun PublishStickerPackDialog(onPublish: () -> Unit, onDismiss: () -> Unit, enabled: Boolean) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.screen_room_publish_sticker_pack)) },
+        text = { Text(stringResource(R.string.screen_room_publish_sticker_pack_visibility)) },
+        confirmButton = {
+            TextButton(onClick = onPublish, enabled = enabled) {
+                Text(stringResource(R.string.screen_room_publish_sticker_pack))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
+        },
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun PublishStickerPackDialogPreview() = ElementPreview {
+    PublishStickerPackDialog({}, {}, enabled = true)
 }
 
 @Composable

@@ -53,6 +53,16 @@ internal object StickerPackDocument {
         return PersonalStickerPack(id = "", name = name, stickers = stickers)
     }
 
+    fun forRoomPublication(pack: PersonalStickerPack): Pair<String, String> {
+        require(pack.id.matches(Regex("[0-9a-f-]{36}")))
+        val stickers = pack.stickers.filter { mediaUri.matches(it.url) }
+        require(stickers.isNotEmpty())
+        val content = encode(pack.copy(stickers = stickers))
+        // Leave capacity for the event envelope and signatures within the Matrix event size limit.
+        require(content.encodeToByteArray().size <= 48 * 1024)
+        return "element-x-enhanced-${pack.id}" to content
+    }
+
     fun encode(pack: PersonalStickerPack): String = buildJsonObject {
         put("pack", buildJsonObject {
             put("display_name", pack.name)

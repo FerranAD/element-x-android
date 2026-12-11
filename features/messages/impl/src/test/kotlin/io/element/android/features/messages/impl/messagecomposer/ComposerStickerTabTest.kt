@@ -9,6 +9,8 @@ package io.element.android.features.messages.impl.messagecomposer
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -86,5 +88,29 @@ class ComposerStickerTabTest : RobolectricTest() {
         onNodeWithContentDescription(sticker.body).performClick()
         onNodeWithText("Preview as image attachment").performClick()
         runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.SendLocalSticker(sticker)) }
+    }
+
+    @Test
+    fun `publish requires confirmation before emitting the pack ID`() = runAndroidComposeUiTest {
+        val sticker = PackSticker("wave", "A wave", "mxc://example.org/sticker", null)
+        val pack = PersonalStickerPack("pack", "Greetings", listOf(sticker))
+        val events = mutableListOf<MessageComposerEvent>()
+        setSafeContent {
+            PersonalStickerPackControls(
+                aMessageComposerState(eventSink = { events.add(it) }).copy(
+                    personalStickerPacks = listOf(pack),
+                    canPublishPersonalStickerPacks = true,
+                ),
+            )
+        }
+
+        val publishButton = hasText("Publish pack to this room") and hasClickAction()
+        onNodeWithText("Personal sticker packs").performClick()
+        onNodeWithText(pack.name).performClick()
+        onNode(publishButton).performClick()
+        runOnIdle { assertThat(events).isEmpty() }
+
+        onNode(publishButton).performClick()
+        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.PublishPersonalStickerPack(pack.id)) }
     }
 }

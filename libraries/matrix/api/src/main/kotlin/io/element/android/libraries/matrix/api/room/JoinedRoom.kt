@@ -35,6 +35,9 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface JoinedRoom : BaseRoom {
     /** Sticker packs available from this room, its Spaces, and the current account's enabled packs. */
+    suspend fun publishStickerPack(stateKey: String, contentJson: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException())
+
     suspend fun availableStickerPacks(): Result<List<StickerPack>>
 
     val canChangeStickerPackSubscriptions: Boolean get() = false

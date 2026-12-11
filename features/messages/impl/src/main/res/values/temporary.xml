@@ -43,4 +43,8 @@
     <string name="screen_room_add_local_sticker">Add image from this device</string>
     <string name="screen_room_preview_local_sticker_attachment">Preview as image attachment</string>
     <string name="screen_room_local_sticker_unnamed">Saved image</string>
+    <string name="screen_room_publish_sticker_pack">Publish pack to this room</string>
+    <string name="screen_room_publish_sticker_pack_visibility">The pack name, sticker descriptions and Matrix media references will be visible to room members and homeservers. This replaces any version you previously published from this personal pack. Images stored only on this device are excluded.</string>
+    <string name="screen_room_publish_sticker_pack_success">Sticker pack published</string>
+    <string name="screen_room_publish_sticker_pack_failed">Couldn’t publish the sticker pack</string>
 </resources>

@@ -42,6 +42,8 @@ data class MessageComposerState(
     val personalStickerPacks: List<PersonalStickerPack> = emptyList(),
     val stickerPacks: AsyncAction<List<StickerPack>> = AsyncAction.Uninitialized,
     val canChoosePrivateStickerImage: Boolean = false,
+    val canPublishPersonalStickerPacks: Boolean = false,
+    val isPublishingPersonalStickerPack: Boolean = false,
     val canSendPackStickers: Boolean = false,
     val isSendingSticker: Boolean = false,
     val canChangeStickerPackSubscriptions: Boolean = false,

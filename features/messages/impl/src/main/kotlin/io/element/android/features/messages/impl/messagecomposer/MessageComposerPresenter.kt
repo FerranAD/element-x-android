@@ -65,6 +65,7 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.PackSticker
+import io.element.android.libraries.matrix.api.room.StateEventType
 import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
@@ -244,6 +245,12 @@ class MessageComposerPresenter(
         }
 
         var stickerPacks by remember(showEmojiPicker) { mutableStateOf<AsyncAction<List<StickerPack>>>(AsyncAction.Uninitialized) }
+        var canPublishPersonalStickerPacks by remember { mutableStateOf(false) }
+        var isPublishingPersonalStickerPack by remember { mutableStateOf(false) }
+        LaunchedEffect(showEmojiPicker, roomInfo.isEncrypted, roomInfo.roomPowerLevels) {
+            canPublishPersonalStickerPacks = showEmojiPicker && roomInfo.isEncrypted == false &&
+                room.roomPermissions().use(false) { it.canOwnUserSendState(StateEventType.RoomImagePack) }
+        }
         var localStickerDraft by remember { mutableStateOf<LocalStickerDraft?>(null) }
         DisposableEffect(Unit) {
             onDispose { localStickerDraft?.image?.file?.delete() }
@@ -446,6 +453,26 @@ class MessageComposerPresenter(
                         localCoroutineScope.launch {
                             if (previewValidatedSticker(Uri.fromFile(file)) { room.info().isEncrypted != null }) {
                                 showEmojiPicker = false
+                            }
+                        }
+                    }
+                }
+                is MessageComposerEvent.PublishPersonalStickerPack -> {
+                    if (showEmojiPicker && canPublishPersonalStickerPacks && !isPublishingPersonalStickerPack) {
+                        isPublishingPersonalStickerPack = true
+                        localCoroutineScope.launch {
+                            try {
+                                runCatchingExceptions {
+                                    check(room.info().isEncrypted == false)
+                                    val pack = personalStickerPacks.first { it.id == event.packId }
+                                    val (key, content) = StickerPackDocument.forRoomPublication(pack)
+                                    room.publishStickerPack(key, content).getOrThrow()
+                                    snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_publish_sticker_pack_success))
+                                }.onFailure {
+                                    snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_publish_sticker_pack_failed))
+                                }
+                            } finally {
+                                isPublishingPersonalStickerPack = false
                             }
                         }
                     }
@@ -703,6 +730,8 @@ class MessageComposerPresenter(
             personalStickerPacks = personalStickerPacks,
             receivedStickerToSave = receivedStickerToSave,
             canChoosePrivateStickerImage = roomInfo.isEncrypted == true,
+            canPublishPersonalStickerPacks = canPublishPersonalStickerPacks,
+            isPublishingPersonalStickerPack = isPublishingPersonalStickerPack,
             canSendPackStickers = roomInfo.isEncrypted == false,
             isSendingSticker = isSendingSticker,
             canChangeStickerPackSubscriptions = room.canChangeStickerPackSubscriptions,

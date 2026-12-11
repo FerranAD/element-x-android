@@ -30,6 +30,7 @@ import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.RoomNotificationSettingsState
 import io.element.android.libraries.matrix.api.room.SendQueueUpdate
+import io.element.android.libraries.matrix.api.room.StateEventType
 import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibility
 import io.element.android.libraries.matrix.api.room.join.JoinRule
@@ -37,6 +38,7 @@ import io.element.android.libraries.matrix.api.room.knock.KnockRequest
 import io.element.android.libraries.matrix.api.room.location.LiveLocationShare
 import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevelsValues
 import io.element.android.libraries.matrix.api.room.powerlevels.UserRoleChange
+import io.element.android.libraries.matrix.api.room.powerlevels.use
 import io.element.android.libraries.matrix.api.room.roomNotificationSettings
 import io.element.android.libraries.matrix.api.room.threads.ThreadsListService
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
@@ -79,6 +81,7 @@ import org.matrix.rustcomponents.sdk.DateDividerMode
 import org.matrix.rustcomponents.sdk.IdentityStatusChangeListener
 import org.matrix.rustcomponents.sdk.KnockRequestsListener
 import org.matrix.rustcomponents.sdk.LiveLocationException
+import org.matrix.rustcomponents.sdk.RequestConfigOverride
 import org.matrix.rustcomponents.sdk.RoomMessageEventMessageType
 import org.matrix.rustcomponents.sdk.RoomSendQueueUpdate
 import org.matrix.rustcomponents.sdk.SendQueueListener
@@ -123,6 +126,15 @@ class JoinedRustRoom(
         runCatchingExceptions {
             val writer = checkNotNull(stickerPackSubscriptionWriter)
             writer(pack.roomId.value, pack.stateKey, subscribed)
+        }
+    }
+
+    override suspend fun publishStickerPack(stateKey: String, contentJson: String): Result<Unit> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            check(info().isEncrypted == false)
+            check(roomPermissions().use(false) { it.canOwnUserSendState(StateEventType.RoomImagePack) })
+            innerRoom.sendStateEventRaw("m.room.image_pack", stateKey, contentJson, RequestConfigOverride(retryLimit = 0uL, timeout = null))
+            Unit
         }
     }
 
