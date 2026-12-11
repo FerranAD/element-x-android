@@ -53,4 +53,5 @@
     <string name="screen_room_remove_published_sticker_pack_failed">Couldn’t remove the room sticker pack</string>
     <string name="screen_room_local_sticker_crop">Crop or rotate</string>
     <string name="screen_room_local_sticker_crop_failed">Couldn’t apply the image edits</string>
+    <string name="screen_room_resize_local_sticker">Resize to %1$d px</string>
 </resources>

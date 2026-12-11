@@ -389,6 +389,15 @@ private fun LocalStickerSaveDialog(
                             cropping = true
                         },
                     ) { Text(stringResource(R.string.screen_room_local_sticker_crop)) }
+                    Row {
+                        listOf(512, 1024).forEach { pixels ->
+                            TextButton(
+                                enabled = !draft.applyingCrop,
+                                onClick = { onCrop(AttachmentImageEdits(maxOutputSide = pixels)) },
+                                modifier = Modifier.weight(1f),
+                            ) { Text(stringResource(R.string.screen_room_resize_local_sticker, pixels)) }
+                        }
+                    }
                 }
                 TextField(
                     value = description,

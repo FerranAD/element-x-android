@@ -111,14 +111,29 @@ class DefaultAttachmentImageEditor(
                 transformedBitmap.recycle()
             }
 
+            val outputBitmap = edits.maxOutputSide?.let { maxSide ->
+                val (width, height) = fitImageWithin(croppedBitmap.width, croppedBitmap.height, maxSide)
+                if (width == croppedBitmap.width && height == croppedBitmap.height) {
+                    croppedBitmap
+                } else {
+                    Bitmap.createScaledBitmap(croppedBitmap, width, height, true).also { croppedBitmap.recycle() }
+                }
+            } ?: croppedBitmap
+
             val editedMediaDir = File(context.cacheDir, EDITED_MEDIA_DIR_NAME).apply { mkdirs() }
             val outputFile = context.createTmpFile(baseDir = editedMediaDir, extension = compressFileExtension(exportedMimeType))
-            outputFile.writeBitmap(
-                bitmap = croppedBitmap,
-                format = compressFormat(exportedMimeType),
-                quality = 90,
-            )
-            croppedBitmap.recycle()
+            try {
+                outputFile.writeBitmap(
+                    bitmap = outputBitmap,
+                    format = compressFormat(exportedMimeType),
+                    quality = 90,
+                )
+            } catch (e: Exception) {
+                outputFile.delete()
+                throw e
+            } finally {
+                outputBitmap.recycle()
+            }
 
             EditedLocalMedia(
                 localMedia = localMedia.copy(
@@ -129,6 +144,14 @@ class DefaultAttachmentImageEditor(
             )
         }
     }
+}
+
+internal fun fitImageWithin(width: Int, height: Int, maxSide: Int): Pair<Int, Int> {
+    require(maxSide > 0)
+    val longest = maxOf(width, height)
+    if (longest <= maxSide) return width to height
+    val scale = maxSide.toDouble() / longest
+    return (width * scale).roundToInt().coerceAtLeast(1) to (height * scale).roundToInt().coerceAtLeast(1)
 }
 
 internal fun exportedMimeTypeFor(sourceMimeType: String?): String {

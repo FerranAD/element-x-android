@@ -28,6 +28,7 @@ data class AttachmentImageEdits(
     val rotationQuarterTurns: Int = 0,
     val isFlippedHorizontally: Boolean = false,
     val isFlippedVertically: Boolean = false,
+    val maxOutputSide: Int? = null,
 ) {
     val normalizedRotationQuarterTurns: Int
         get() = rotationQuarterTurns % 4
@@ -39,7 +40,8 @@ data class AttachmentImageEdits(
         get() = cropRect != NormalizedCropRect.default() ||
             normalizedRotationQuarterTurns != 0 ||
             isFlippedHorizontally ||
-            isFlippedVertically
+            isFlippedVertically ||
+            maxOutputSide != null
 
     fun rotateAntiClockwise(): AttachmentImageEdits {
         return copy(
