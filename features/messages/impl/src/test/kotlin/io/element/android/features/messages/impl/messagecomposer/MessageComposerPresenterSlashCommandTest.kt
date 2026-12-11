@@ -282,6 +282,7 @@ class MessageComposerPresenterSlashCommandTest {
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
     ) = MessageComposerPresenter(
         context = mockk(),
+        privateStickerImageValidator = mockk(),
         navigator = navigator,
         sessionCoroutineScope = this,
         threadRoot = threadRoot,

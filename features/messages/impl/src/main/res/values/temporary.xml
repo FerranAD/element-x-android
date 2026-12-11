@@ -36,4 +36,5 @@
     <string name="screen_room_export_sticker_pack_failed">Could not export this Matrix sticker pack.</string>
     <string name="screen_room_saved_stickers">Saved stickers</string>
     <string name="screen_room_create_saved_stickers_pack">Create a Saved stickers pack</string>
+    <string name="screen_room_private_sticker_image_invalid">Choose a PNG, JPEG, WebP or GIF up to 8 MiB and at most 2048 pixels in each dimension.</string>
 </resources>

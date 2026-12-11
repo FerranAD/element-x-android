@@ -127,6 +127,7 @@ import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
 @AssistedInject
 class MessageComposerPresenter(
     @ApplicationContext private val context: Context,
+    private val privateStickerImageValidator: PrivateStickerImageValidator,
     @Assisted private val navigator: MessagesNavigator,
     @Assisted private val timelineController: TimelineController,
     @Assisted private val threadRoot: ThreadId?,
@@ -205,8 +206,16 @@ class MessageComposerPresenter(
             .collectAsState(initial = false)
 
         val privateStickerImagePicker = mediaPickerProvider.registerGalleryImagePicker { uri ->
-            if (room.info().isEncrypted == true) {
-                localCoroutineScope.handlePickedMedia(uri)
+            if (uri != null && room.info().isEncrypted == true) {
+                localCoroutineScope.launch {
+                    runCatchingExceptions {
+                        withContext(dispatchers.io) { privateStickerImageValidator.validate(uri) }
+                    }.onSuccess { mimeType ->
+                        if (room.info().isEncrypted == true) handlePickedMedia(uri, mimeType)
+                    }.onFailure {
+                        snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_private_sticker_image_invalid))
+                    }
+                }
             }
         }
         val galleryMediaPicker = mediaPickerProvider.registerGalleryPicker { uri, mimeType ->

@@ -125,6 +125,7 @@ import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import io.element.android.tests.testutils.waitForPredicate
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -807,6 +808,28 @@ class MessageComposerPresenterTest : RobolectricTest() {
             opened.eventSink(MessageComposerEvent.ChoosePrivateStickerImage)
             assertThat(awaitLastSequentialItem().emojiPickerState).isEqualTo(ComposerEmojiPickerState.Hidden)
             onPreview.assertions().isCalledOnce()
+        }
+    }
+
+    @Test
+    fun `present - rejects an invalid private sticker image before opening preview`() = runTest {
+        val room = FakeJoinedRoom(typingNoticeResult = { Result.success(Unit) }).apply {
+            givenRoomInfo(aRoomInfo(isEncrypted = true))
+        }
+        val onPreview = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
+        val validator = mockk<PrivateStickerImageValidator> {
+            every { validate(any<Uri>()) } throws IllegalArgumentException()
+        }
+        val presenter = createPresenter(
+            room = room,
+            navigator = FakeMessagesNavigator(onPreviewAttachmentLambda = onPreview),
+            privateStickerImageValidator = validator,
+        )
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.OpenEmojiPicker)
+            awaitLastSequentialItem().eventSink(MessageComposerEvent.ChoosePrivateStickerImage)
+            assertThat(awaitLastSequentialItem().emojiPickerState).isEqualTo(ComposerEmojiPickerState.Hidden)
+            onPreview.assertions().isNeverCalled()
         }
     }
 
@@ -1852,8 +1875,12 @@ class MessageComposerPresenterTest : RobolectricTest() {
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         emojiPickerPresenter: EmojiPickerPresenter = fakeEmojiPickerPresenter(),
         addRecentEmoji: AddRecentEmoji = AddRecentEmoji { Result.success(Unit) },
+        privateStickerImageValidator: PrivateStickerImageValidator = mockk {
+            every { validate(any<Uri>()) } returns "image/png"
+        },
     ) = MessageComposerPresenter(
         context = mockk(),
+        privateStickerImageValidator = privateStickerImageValidator,
         navigator = navigator,
         sessionCoroutineScope = this,
         threadRoot = threadRoot,
