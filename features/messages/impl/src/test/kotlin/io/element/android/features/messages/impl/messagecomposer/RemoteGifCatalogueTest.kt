@@ -14,6 +14,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Test
 import java.io.IOException
+import java.util.Base64
 
 class RemoteGifCatalogueTest {
     private val endpoint = checkNotNull(RemoteGifCatalogue.parseEndpoint("https://example.org/catalogue/"))
@@ -64,6 +65,31 @@ class RemoteGifCatalogueTest {
         assertThat(runCatching { catalogue.search(endpoint, "rate", null) }.exceptionOrNull()).isInstanceOf(GifCatalogueRateLimited::class.java)
         assertThat(runCatching { catalogue.search(endpoint, "large", null) }.exceptionOrNull()).isInstanceOf(IOException::class.java)
         assertThat(runCatching { catalogue.search(endpoint, "invalid", null) }.exceptionOrNull()).isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun `thumbnail uses its own route and rejects oversized canvases or frames`() = runTest {
+        val singleFrame = Base64.getDecoder().decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")
+        val frame = singleFrame.copyOfRange(19, singleFrame.lastIndex)
+        val thumbnail = singleFrame.copyOf(singleFrame.lastIndex) + frame + byteArrayOf(0x3b)
+        val invalidCanvas = thumbnail.copyOf().apply { this[7] = 1 }
+        val invalidFrame = thumbnail.copyOf().apply { this[24] = 2 }
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            assertThat(request.url.encodedPath).startsWith("/catalogue/thumbnail/")
+            val bytes = when (request.url.pathSegments.last()) {
+                "canvas" -> invalidCanvas
+                "frame" -> invalidFrame
+                "large" -> ByteArray(256 * 1024 + 1)
+                else -> thumbnail
+            }
+            response(request, 200, "").newBuilder().body(bytes.toResponseBody("image/gif".toMediaType())).build()
+        }.build()
+        val catalogue = RemoteGifCatalogue(client)
+        assertThat(catalogue.thumbnail(endpoint, RemoteGif("cat", "A cat", hasThumbnail = true))).isEqualTo(thumbnail)
+        for (id in listOf("canvas", "frame", "large")) {
+            assertThat(runCatching { catalogue.thumbnail(endpoint, RemoteGif(id, id, hasThumbnail = true)) }.exceptionOrNull()).isNotNull()
+        }
     }
 
     private fun response(request: Request, code: Int, text: String, type: String = "application/json"): Response = Response.Builder()

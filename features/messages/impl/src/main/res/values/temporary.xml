@@ -74,7 +74,7 @@
     <string name="screen_room_enable_gif_catalogue">Enable online GIFs</string>
     <string name="screen_room_disable_gif_catalogue">Disable online GIFs</string>
     <string name="screen_room_gif_catalogue_endpoint">HTTPS catalogue URL</string>
-    <string name="screen_room_gif_catalogue_disclosure">The catalogue at the URL you enter can see your IP address, search terms and which GIFs you download. If the URL is a proxy, that proxy receives these details. Enable online GIFs only for a catalogue you trust.</string>
+    <string name="screen_room_gif_catalogue_disclosure">The catalogue at the URL you enter can see your IP address, search terms and which thumbnails or GIFs you download. If the URL is a proxy, that proxy receives these details. Enable online GIFs only for a catalogue you trust.</string>
     <string name="screen_room_search_gif_catalogue">Search GIFs</string>
     <string name="screen_room_gif_catalogue_empty">No GIFs found</string>
     <string name="screen_room_gif_catalogue_more">Load more</string>

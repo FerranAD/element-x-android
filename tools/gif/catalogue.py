@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 PAGE_SIZE = 24
 MAX_GIF_BYTES = 8 * 1024 * 1024
+MAX_THUMBNAIL_BYTES = 256 * 1024
 GIF_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
 
@@ -25,14 +26,29 @@ def load_catalogue(index):
             raise ValueError("Invalid or duplicate GIF ID")
         if not 1 <= len(title) <= 160 or not title.isprintable():
             raise ValueError("Invalid GIF title")
-        path = (root / f"{gif_id}.gif").resolve(strict=True)
-        if path.parent != root or path.stat().st_size > MAX_GIF_BYTES:
-            raise ValueError("Invalid GIF file location or size")
-        with path.open("rb") as media:
-            if media.read(6) not in (b"GIF87a", b"GIF89a"):
-                raise ValueError("Invalid GIF header")
-        items[gif_id] = (title, path)
+        path = validate_media(root, f"{gif_id}.gif", MAX_GIF_BYTES)
+        thumbnail_name = f"{gif_id}.thumb.gif"
+        thumbnail = None
+        if (root / thumbnail_name).exists():
+            thumbnail = validate_media(root, thumbnail_name, MAX_THUMBNAIL_BYTES, max_side=160)
+        items[gif_id] = (title, path, thumbnail)
     return items
+
+
+def validate_media(root, name, max_bytes, max_side=None):
+    path = (root / name).resolve(strict=True)
+    if path.parent != root or not path.is_file() or path.stat().st_size > max_bytes:
+        raise ValueError("Invalid GIF file location or size")
+    with path.open("rb") as media:
+        header = media.read(10)
+    if len(header) != 10 or header[:6] not in (b"GIF87a", b"GIF89a"):
+        raise ValueError("Invalid GIF header")
+    if max_side is not None:
+        width = int.from_bytes(header[6:8], "little")
+        height = int.from_bytes(header[8:10], "little")
+        if not (1 <= width <= max_side and 1 <= height <= max_side):
+            raise ValueError("GIF thumbnail dimensions exceed the limit")
+    return path
 
 
 def make_handler(catalogue):
@@ -46,7 +62,9 @@ def make_handler(catalogue):
             if url.path == "/search":
                 self.search(url.query)
             elif url.path.startswith("/gif/"):
-                self.send_gif(url.path.removeprefix("/gif/"))
+                self.send_gif(url.path.removeprefix("/gif/"), thumbnail=False)
+            elif url.path.startswith("/thumbnail/"):
+                self.send_gif(url.path.removeprefix("/thumbnail/"), thumbnail=True)
             else:
                 self.send_error(HTTPStatus.NOT_FOUND)
 
@@ -63,8 +81,8 @@ def make_handler(catalogue):
                 self.send_error(HTTPStatus.BAD_REQUEST)
                 return
             matches = [
-                {"id": gif_id, "title": title}
-                for gif_id, (title, _) in catalogue.items()
+                {"id": gif_id, "title": title, "has_thumbnail": thumbnail is not None}
+                for gif_id, (title, _, thumbnail) in catalogue.items()
                 if term in title.casefold()
             ]
             end = offset + PAGE_SIZE
@@ -73,12 +91,13 @@ def make_handler(catalogue):
             self.send_headers("application/json", len(payload))
             self.wfile.write(payload)
 
-        def send_gif(self, gif_id):
+        def send_gif(self, gif_id, thumbnail):
             entry = catalogue.get(gif_id)
-            if entry is None:
+            path = None if entry is None else entry[2 if thumbnail else 1]
+            if path is None:
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
-            _, path = entry
+            max_bytes = MAX_THUMBNAIL_BYTES if thumbnail else MAX_GIF_BYTES
             try:
                 media = path.open("rb")
             except OSError:
@@ -86,7 +105,7 @@ def make_handler(catalogue):
                 return
             with media:
                 size = media.seek(0, 2)
-                if size > MAX_GIF_BYTES:
+                if size > max_bytes:
                     self.send_error(HTTPStatus.NOT_FOUND)
                     return
                 media.seek(0)

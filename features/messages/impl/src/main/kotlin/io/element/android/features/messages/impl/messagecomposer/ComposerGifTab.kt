@@ -4,16 +4,20 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +25,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import io.element.android.features.messages.impl.R
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -30,6 +40,7 @@ import io.element.android.libraries.designsystem.theme.components.CircularProgre
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextField
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import okhttp3.HttpUrl
 
@@ -142,9 +153,20 @@ private fun GifCatalogueResults(endpoint: HttpUrl, catalogue: RemoteGifCatalogue
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
     )
-    LazyColumn {
+    val listState = rememberLazyListState()
+    LazyColumn(state = listState) {
         items(items, key = RemoteGif::id) { gif ->
-            TextButton(onClick = { selected = gif }, enabled = selected == null) { Text(gif.title) }
+            val visible by remember(listState, gif.id) {
+                derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == gif.id } }
+            }
+            TextButton(onClick = { selected = gif }, enabled = selected == null) {
+                if (gif.hasThumbnail) {
+                    Box(Modifier.size(56.dp)) {
+                        if (visible) GifResultThumbnail(catalogue, endpoint, gif)
+                    }
+                }
+                Text(gif.title)
+            }
         }
         item {
             downloadError?.let { Text(stringResource(it)) }
@@ -162,6 +184,29 @@ private fun GifCatalogueResults(endpoint: HttpUrl, catalogue: RemoteGifCatalogue
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GifResultThumbnail(catalogue: RemoteGifCatalogue, endpoint: HttpUrl, gif: RemoteGif) {
+    var bytes by remember(endpoint, gif.id) { mutableStateOf<ByteArray?>(null) }
+    LaunchedEffect(endpoint, gif.id) {
+        if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor != 0f) {
+            bytes = runCatchingExceptions { catalogue.thumbnail(endpoint, gif) }.getOrNull()
+        }
+    }
+    val context = LocalContext.current
+    val model = remember(context, bytes) {
+        bytes?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .memoryCachePolicy(CachePolicy.DISABLED)
+                .diskCachePolicy(CachePolicy.DISABLED)
+                .build()
+        }
+    }
+    if (model != null) {
+        AsyncImage(model = model, contentDescription = null, modifier = Modifier.size(56.dp))
     }
 }
 
