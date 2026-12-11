@@ -19,7 +19,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.PackSticker
+import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
@@ -112,5 +114,38 @@ class ComposerStickerTabTest : RobolectricTest() {
 
         onNode(publishButton).performClick()
         runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.PublishPersonalStickerPack(pack.id)) }
+    }
+
+    @Test
+    fun `remove requires confirmation and only targets packs in the current room`() = runAndroidComposeUiTest {
+        val roomId = RoomId("!current:example.org")
+        val sticker = PackSticker("wave", "A wave", "mxc://example.org/sticker", null)
+        val pack = StickerPack(
+            roomId,
+            "element-x-enhanced-00000000-0000-0000-0000-000000000001",
+            "Current pack",
+            null,
+            listOf(sticker),
+        )
+        val externalPack = pack.copy(roomId = RoomId("!external:example.org"), displayName = "External pack")
+        val events = mutableListOf<MessageComposerEvent>()
+        setSafeContent {
+            ComposerStickerTab(
+                aMessageComposerState(eventSink = { events.add(it) }).copy(
+                    canSendPackStickers = true,
+                    canPublishPersonalStickerPacks = true,
+                    stickerRoomId = roomId,
+                    stickerPacks = AsyncAction.Success(listOf(externalPack, pack)),
+                ),
+            )
+        }
+
+        val removePack = hasText("Remove pack from this room") and hasClickAction()
+        onNodeWithText("External pack").assertIsDisplayed()
+        onNode(removePack).performClick()
+        runOnIdle { assertThat(events).isEmpty() }
+
+        onNodeWithText("Remove").performClick()
+        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.RemovePublishedStickerPack(pack)) }
     }
 }
