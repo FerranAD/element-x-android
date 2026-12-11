@@ -156,7 +156,11 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         val onDoneListener = lambdaRecorder<Unit> { }
         val processLatch = CompletableDeferred<Unit>()
         val mediaPreProcessor = FakeMediaPreProcessor(processLatch)
+        val reference = "local-sticker:00000000-0000-0000-0000-000000000001.png"
+        val preferences = InMemorySessionPreferencesStore()
         val presenter = createAttachmentsPreviewPresenter(
+            attachments = listOf(Attachment.Media(aLocalMedia(uri = mockMediaUrl), localStickerReference = reference)),
+            sessionPreferencesStore = preferences,
             room = room,
             mediaPreProcessor = mediaPreProcessor,
             onDoneListener = { onDoneListener() },
@@ -174,6 +178,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             assertThat(awaitItem().sendActionState).isEqualTo(SendActionState.Sending.Uploading(listOf(mediaUploadInfo)))
             assertThat(awaitItem().sendActionState).isEqualTo(SendActionState.Done)
             sendFileResult.assertions().isCalledOnce()
+            assertThat(preferences.recentStickerUrls().first()).containsExactly(reference)
             onDoneListener.assertions().isCalledOnce()
             assertThat(mediaPreProcessor.cleanUpCallCount).isEqualTo(1)
         }

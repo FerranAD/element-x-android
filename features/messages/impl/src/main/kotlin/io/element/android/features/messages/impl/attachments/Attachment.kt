@@ -24,6 +24,7 @@ sealed interface Attachment : Parcelable {
         // See https://github.com/element-hq/element-x-android/issues/6365
         val sendAsFile: Boolean = false,
         val catalogueGif: CatalogueGifReference? = null,
+        val localStickerReference: String? = null,
     ) : Attachment
 }
 

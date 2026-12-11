@@ -173,6 +173,7 @@ class DefaultSessionPreferencesStoreTest {
             reopened.removePersonalPackSticker(localPack.id, updatedSticker.url)
             assertThat(updatedFile.exists()).isFalse()
             reopened.toggleFavouriteSticker(updatedSticker.url)
+            reopened.recordRecentSticker(updatedSticker.url)
             assertThat(reopened.favouriteStickerUrls().first()).containsExactly(sticker)
             assertThat(reopened.recentStickerUrls().first()).containsExactly(sticker)
             reopened.saveLocalSticker(localPack.id, editedImage, "image/png", "Sticker to delete with the pack")

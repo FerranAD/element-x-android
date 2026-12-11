@@ -304,7 +304,7 @@ class MessageComposerPresenter(
         } else {
             emptyList()
         }
-        val recentStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted == false) {
+        val recentStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted != null) {
             remember { sessionPreferencesStore.recentStickerUrls() }.collectAsState(initial = emptyList()).value
         } else {
             emptyList()
@@ -622,7 +622,11 @@ class MessageComposerPresenter(
                     val file = sessionPreferencesStore.localStickerFile(event.sticker.url)
                     if (showEmojiPicker && file != null && room.info().isEncrypted != null) {
                         localCoroutineScope.launch {
-                            if (previewValidatedImage(Uri.fromFile(file)) { room.info().isEncrypted != null }) {
+                            val opened = previewValidatedImage(
+                                uri = Uri.fromFile(file),
+                                localStickerReference = event.sticker.url,
+                            ) { room.info().isEncrypted != null }
+                            if (opened) {
                                 showEmojiPicker = false
                             }
                         }
@@ -1210,13 +1214,20 @@ class MessageComposerPresenter(
         )
     }
 
-    private suspend fun previewValidatedImage(uri: Uri, requiredMimeType: String? = null, canPreview: suspend () -> Boolean): Boolean =
-        previewValidatedImage(requiredMimeType, canPreview) { privateStickerImageValidator.stage(uri) }
+    private suspend fun previewValidatedImage(
+        uri: Uri,
+        requiredMimeType: String? = null,
+        localStickerReference: String? = null,
+        canPreview: suspend () -> Boolean,
+    ): Boolean = previewValidatedImage(requiredMimeType, canPreview, localStickerReference = localStickerReference) {
+        privateStickerImageValidator.stage(uri)
+    }
 
     private suspend fun previewValidatedImage(
         requiredMimeType: String?,
         canPreview: suspend () -> Boolean,
         catalogueGif: CatalogueGifReference? = null,
+        localStickerReference: String? = null,
         stageImage: () -> PrivateStickerImageValidator.StagedImage,
     ): Boolean {
         var stagedImage: PrivateStickerImageValidator.StagedImage? = null
@@ -1229,7 +1240,11 @@ class MessageComposerPresenter(
                     createLocalMedia(image.uri, image.mimeType)
                 }
                 if (canPreview()) {
-                    val attachment = Attachment.Media(localMedia, sendAsFile = false, catalogueGif = catalogueGif)
+                    val attachment = Attachment.Media(
+                        localMedia,
+                        catalogueGif = catalogueGif,
+                        localStickerReference = localStickerReference,
+                    )
                     val reply = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
                     navigator.navigateToPreviewAttachments(persistentListOf(attachment), reply)
                     openedPreview = true

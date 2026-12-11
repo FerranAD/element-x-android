@@ -554,6 +554,11 @@ class AttachmentsPreviewPresenter(
                     sessionPreferencesStore.recordRecentCatalogueGif(gif.endpoint, gif.id, gif.title)
                 }.onFailure { Timber.w("Could not save recent GIF") }
             }
+            attachments.filterIsInstance<Attachment.Media>().mapNotNull { it.localStickerReference }.forEach { reference ->
+                runCatchingExceptions {
+                    sessionPreferencesStore.recordRecentSticker(reference)
+                }.onFailure { Timber.w("Could not save recent sticker") }
+            }
             mediaUploadInfos.forEach { mediaUploadInfo -> cleanUp(mediaUploadInfo) }
             sendActionState.value = SendActionState.Done
             onDoneListener()

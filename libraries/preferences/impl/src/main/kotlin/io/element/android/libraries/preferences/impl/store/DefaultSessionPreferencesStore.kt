@@ -273,6 +273,11 @@ class DefaultSessionPreferencesStore(
     override suspend fun recordRecentSticker(url: String) {
         if (url.length > 1024 || url.any { it == '\n' || it == '\r' }) return
         store.edit { preferences ->
+            if (url.localStickerFileName() != null &&
+                preferences.readPersonalStickerPacks().none { pack -> pack.stickers.any { it.url == url } }
+            ) {
+                return@edit
+            }
             val previous = preferences[recentStickerUrls]?.lines().orEmpty()
             preferences[recentStickerUrls] = (listOf(url) + previous.filterNot { it == url })
                 .take(24)
