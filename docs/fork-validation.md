@@ -29,4 +29,8 @@ A disposable signing test re-signed the earlier F-Droid release build and passed
 
 All 100 selected composer tests passed after adding tests for private sticker image validation. The tests use API 36 Robolectric with native graphics to check PNG and GIF format detection, the 2048-pixel boundary, and rejection of invalid or oversized input. The system photo picker and encrypted upload still need an on-device check.
 
+On `4fb64c05db`, the full messages debug unit suite passed 704 tests with one skipped timeline prefetch test. This run includes the composer handoff of the validated private sticker image to the attachment preview. The on-device handoff and encrypted upload remain open.
+
+GitHub returned HTTP 403 for a build-only dispatch of the fork release workflow. The current integration could read workflow metadata but lacked permission to dispatch it.
+
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
