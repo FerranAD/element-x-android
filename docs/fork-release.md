@@ -2,6 +2,8 @@
 
 The [fork release workflow](../.github/workflows/fork-release.yml) builds and tests the universal F-Droid APK with the patched Matrix SDK. The build job uploads an unsigned APK. Signing and publication use the `fork-release` GitHub Actions environment. Configure it with required reviewers and restrict deployment to `develop` and `enhanced-v*` tags. Restrict creation and updates of these tags to release maintainers. Keep the signing secrets scoped to that environment.
 
+Repository administration access is needed for initial setup. In **Settings → Actions → General**, enable GitHub Actions under the applicable organisation policy. In **Settings → Environments**, create `fork-release` and configure its deployment restrictions before adding signing secrets. First run the build-only dispatch to check that Actions is enabled and runners are available. An HTTP 422 saying Actions is disabled indicates a repository or organisation setting. An HTTP 403 creating the environment or updating Actions settings indicates the integration lacks administrative access.
+
 Generate the dedicated key on a trusted machine. The following command prompts for the keystore password. Keep encrypted backups of the keystore and retain the password separately. Losing the signing key can prevent installed copies from receiving updates.
 
 ```sh
