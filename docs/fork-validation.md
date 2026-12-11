@@ -21,6 +21,8 @@ The rebuilt x86_64 Matrix SDK AAR passed checks for the Kotlin subscription meth
 
 The x86_64 F-Droid debug APK built against that AAR at `0fa748c0dd`. It reports application ID `com.github.ferranad.elementx.debug`, version `26.12.0`, and version code `202612004`. The debug signature and 16 KiB ZIP alignment passed verification. The bundled x86_64 Matrix SDK library matches the AAR byte for byte. The APK SHA-256 checksum is `81a811ac3e8e199820e3cf753eabe749d42a28a13a37b94815b7b55497c78c5b`.
 
+All 56 composer presenter tests passed against an app build configured with the rebuilt x86_64 AAR. The subscription test uses a fake room. During the API 36 software-emulator check, System UI, Settings, and the fork's earlier debug build reported startup timeouts. The first APK replacement timed out, so this check did not establish on-device subscription behavior.
+
 The preferences unit suite also passes a disk-backed sticker history test. It closes the first DataStore scope, reopens the same account, verifies its favourites and recents, and checks that a second account on a different homeserver starts with empty lists. This exercises persistence at the storage layer.
 
 A disposable signing test re-signed the earlier F-Droid release build and passed signature, certificate, application ID, version, native-library, and 16 KiB ZIP alignment checks for `26.12.0` (`202612000`). The local release verifier rejected the repository debug certificate. It also rejected the development application ID after the APK was signed with a disposable test key. The release workflow now runs the messages unit suite before signing. [Release workflow](../.github/workflows/fork-release.yml)
