@@ -67,7 +67,7 @@ jobs:
           RUSTUP_TOOLCHAIN: 1.96.1
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
-          git -C rust-sdk apply --index "$GITHUB_WORKSPACE/patches/matrix-rust-sdk/"{favourite-order,cargo-lock}.patch
+          git -C rust-sdk apply --index "$GITHUB_WORKSPACE/patches/matrix-rust-sdk/"{favourite-order,cargo-lock,image-pack-subscriptions}.patch
           cd kotlin-sdk
           bash scripts/build-rust-for-target.sh -r -p "$GITHUB_WORKSPACE/rust-sdk" -m sdk -t "$RUST_TARGET"
           git -C "$GITHUB_WORKSPACE/rust-sdk" diff --exit-code -- Cargo.lock

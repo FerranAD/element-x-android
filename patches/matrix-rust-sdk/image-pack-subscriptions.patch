@@ -1,0 +1,26 @@
+diff --git a/bindings/matrix-sdk-ffi/src/client.rs b/bindings/matrix-sdk-ffi/src/client.rs
+index 2ffd706..d92a559 100644
+--- a/bindings/matrix-sdk-ffi/src/client.rs
++++ b/bindings/matrix-sdk-ffi/src/client.rs
+@@ -1583,6 +1583,21 @@ impl Client {
+         Ok(())
+     }
+ 
++    /// Update the account-wide subscription to a room image pack.
++    pub async fn set_image_pack_enabled_globally(
++        &self,
++        room_id: String,
++        state_key: String,
++        enabled: bool,
++    ) -> Result<(), ClientError> {
++        let room_id = RoomId::parse(room_id)?;
++        self.inner
++            .account()
++            .set_image_pack_enabled_globally(&room_id, &state_key, enabled)
++            .await?;
++        Ok(())
++    }
++
+     pub async fn upload_media(
+         &self,
+         mime_type: String,
