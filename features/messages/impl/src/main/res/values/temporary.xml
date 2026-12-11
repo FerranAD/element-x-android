@@ -18,4 +18,6 @@
     <string name="screen_room_subscribe_sticker_pack">Subscribe to pack</string>
     <string name="screen_room_unsubscribe_sticker_pack">Unsubscribe from pack</string>
     <string name="screen_room_sticker_subscription_failed">Could not update the sticker pack subscription. Try again.</string>
+    <string name="screen_room_search_stickers">Search stickers</string>
+    <string name="screen_room_no_matching_stickers">No matching stickers</string>
 </resources>

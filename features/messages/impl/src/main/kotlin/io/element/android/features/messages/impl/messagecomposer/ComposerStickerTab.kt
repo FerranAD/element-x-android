@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
@@ -49,6 +52,7 @@ import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.theme.components.TextField
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.room.PackSticker
@@ -93,6 +97,20 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                 var selectedRoomId by rememberSaveable { mutableStateOf<String?>(null) }
                 var selectedStateKey by rememberSaveable { mutableStateOf<String?>(null) }
                 val selectedPack = packs.data.firstOrNull { it.roomId.value == selectedRoomId && it.stateKey == selectedStateKey }
+                var searchText by rememberSaveable { mutableStateOf("") }
+                val query = searchText.trim()
+                val visiblePacks = remember(packs.data, selectedPack, query) {
+                    (selectedPack?.let(::listOf) ?: packs.data).mapNotNull { pack ->
+                        if (query.isEmpty() || pack.displayName?.contains(query, ignoreCase = true) == true) {
+                            pack
+                        } else {
+                            val matches = pack.stickers.filter {
+                                it.body.contains(query, ignoreCase = true) || it.shortcode.contains(query, ignoreCase = true)
+                            }
+                            pack.copy(stickers = matches).takeIf { matches.isNotEmpty() }
+                        }
+                    }
+                }
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(64.dp),
                     contentPadding = PaddingValues(8.dp),
@@ -101,7 +119,19 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(R.string.screen_room_sticker_favourites_hint), style = ElementTheme.typography.fontBodySmRegular)
+                        TextField(
+                            value = searchText,
+                            onValueChange = { searchText = it },
+                            label = stringResource(R.string.screen_room_search_stickers),
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        )
+                    }
+                    if (query.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Text(stringResource(R.string.screen_room_sticker_favourites_hint), style = ElementTheme.typography.fontBodySmRegular)
+                        }
                     }
                     if (packs.data.size > 1 || selectedPack != null) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -111,13 +141,13 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                             }
                         }
                     }
-                    if (selectedPack == null && favouriteStickers.isNotEmpty()) {
+                    if (query.isEmpty() && selectedPack == null && favouriteStickers.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(R.string.screen_room_favourite_stickers), style = ElementTheme.typography.fontBodyMdMedium)
                         }
                         stickerItems(favouriteStickers, state)
                     }
-                    if (selectedPack == null && recentStickers.isNotEmpty()) {
+                    if (query.isEmpty() && selectedPack == null && recentStickers.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(stringResource(R.string.screen_room_recent_stickers))
@@ -128,7 +158,12 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                         }
                         stickerItems(recentStickers, state)
                     }
-                    (selectedPack?.let(::listOf) ?: packs.data).forEach { pack ->
+                    if (visiblePacks.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Text(stringResource(R.string.screen_room_no_matching_stickers))
+                        }
+                    }
+                    visiblePacks.forEach { pack ->
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column {
                                 Text(
