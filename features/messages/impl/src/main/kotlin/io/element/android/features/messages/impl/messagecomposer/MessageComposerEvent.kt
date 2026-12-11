@@ -53,6 +53,7 @@ sealed interface MessageComposerEvent {
 
     data class RenameRoomStickerPack(override val pack: StickerPack, val name: String) : UpdateRoomStickerPack
     data class EditRoomStickerDescription(override val pack: StickerPack, val sticker: PackSticker, val description: String) : UpdateRoomStickerPack
+    data class AddRoomStickerPackEntry(override val pack: StickerPack, val sticker: PackSticker) : UpdateRoomStickerPack
     data class RemoveRoomStickerPackEntry(override val pack: StickerPack, val sticker: PackSticker) : UpdateRoomStickerPack
     data class RemovePublishedStickerPack(val pack: StickerPack) : MessageComposerEvent
     data class PublishPersonalStickerPack(val packId: String) : MessageComposerEvent

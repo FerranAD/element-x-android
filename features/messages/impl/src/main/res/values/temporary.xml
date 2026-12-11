@@ -64,4 +64,8 @@
     <string name="screen_room_remove_room_sticker">Remove sticker from pack</string>
     <string name="screen_room_remove_room_sticker_description">Remove “%1$s” from this room pack for everyone? Previously sent stickers will still be visible.</string>
     <string name="screen_room_remove_room_sticker_failed">Couldn’t remove the sticker. Reopen the picker and try again.</string>
+    <string name="screen_room_confirm_add_room_sticker">Add</string>
+    <string name="screen_room_add_room_sticker">Add from personal packs</string>
+    <string name="screen_room_add_room_sticker_confirmation">Add “%1$s” to this room pack for everyone? Its description and Matrix media reference will be visible to homeservers.</string>
+    <string name="screen_room_add_room_sticker_failed">Couldn’t add the sticker. Reopen the picker and try again.</string>
 </resources>

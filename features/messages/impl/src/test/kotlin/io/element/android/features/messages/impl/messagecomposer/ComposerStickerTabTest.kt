@@ -199,6 +199,37 @@ class ComposerStickerTabTest : RobolectricTest() {
     }
 
     @Test
+    fun `adding from personal packs requires confirmation and only offers new Matrix media`() = runAndroidComposeUiTest {
+        val existing = PackSticker("wave", "Wave", "mxc://example.org/wave", null)
+        val source = PackSticker("dog", "Dog", "mxc://example.org/dog", null)
+        val local = PackSticker("local", "Device-only sticker", "local-sticker:00000000-0000-0000-0000-000000000001.png", null)
+        val roomId = RoomId("!current:example.org")
+        val pack = StickerPack(roomId, "", "Greetings", null, listOf(existing))
+        val events = mutableListOf<MessageComposerEvent>()
+        setSafeContent {
+            ComposerStickerTab(
+                aMessageComposerState(eventSink = { events.add(it) }).copy(
+                    canSendPackStickers = true,
+                    canPublishPersonalStickerPacks = true,
+                    stickerRoomId = roomId,
+                    stickerPacks = AsyncAction.Success(listOf(pack)),
+                    personalStickerPacks = listOf(PersonalStickerPack("personal", "Personal", listOf(existing, source, local))),
+                ),
+            )
+        }
+
+        onNode(hasText("Manage stickers") and hasClickAction()).performClick()
+        onNode(hasText("Add from personal packs") and hasClickAction()).performClick()
+        onNode(hasText("Device-only sticker") and hasClickAction()).assertDoesNotExist()
+        onNode(hasText("Wave") and hasClickAction()).assertDoesNotExist()
+        onNode(hasText("Dog") and hasClickAction()).performClick()
+        runOnIdle { assertThat(events).isEmpty() }
+
+        onNodeWithText("Add").performClick()
+        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.AddRoomStickerPackEntry(pack, source)) }
+    }
+
+    @Test
     fun `remove requires confirmation and only targets packs in the current room`() = runAndroidComposeUiTest {
         val roomId = RoomId("!current:example.org")
         val sticker = PackSticker("wave", "A wave", "mxc://example.org/sticker", null)

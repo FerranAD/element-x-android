@@ -515,7 +515,12 @@ class MessageComposerPresenter(
                         isPublishingPersonalStickerPack = true
                         localCoroutineScope.launch {
                             try {
+                                val newSticker = (event as? MessageComposerEvent.AddRoomStickerPackEntry)?.let {
+                                    it.sticker.copy(shortcode = "sticker_${java.util.UUID.randomUUID()}")
+                                }
                                 val result = when (event) {
+                                    is MessageComposerEvent.AddRoomStickerPackEntry ->
+                                        room.addStickerPackEntry(event.pack.stateKey, checkNotNull(newSticker))
                                     is MessageComposerEvent.RenameRoomStickerPack ->
                                         room.renameStickerPack(event.pack.stateKey, event.pack.displayName, event.name)
                                     is MessageComposerEvent.EditRoomStickerDescription ->
@@ -529,6 +534,8 @@ class MessageComposerPresenter(
                                             stickerPacks = AsyncAction.Success(current.mapNotNull { pack ->
                                                 if (pack.roomId == room.roomId && pack.stateKey == event.pack.stateKey) {
                                                     when (event) {
+                                                        is MessageComposerEvent.AddRoomStickerPackEntry ->
+                                                            pack.copy(stickers = pack.stickers + checkNotNull(newSticker))
                                                         is MessageComposerEvent.RenameRoomStickerPack -> pack.copy(displayName = event.name)
                                                         is MessageComposerEvent.EditRoomStickerDescription -> pack.copy(stickers = pack.stickers.map {
                                                             if (it.shortcode == event.sticker.shortcode) it.copy(body = event.description) else it
@@ -546,6 +553,7 @@ class MessageComposerPresenter(
                                     },
                                     onFailure = {
                                         val message = when (event) {
+                                            is MessageComposerEvent.AddRoomStickerPackEntry -> R.string.screen_room_add_room_sticker_failed
                                             is MessageComposerEvent.RenameRoomStickerPack -> R.string.screen_room_rename_room_sticker_pack_failed
                                             is MessageComposerEvent.EditRoomStickerDescription -> R.string.screen_room_edit_room_sticker_description_failed
                                             is MessageComposerEvent.RemoveRoomStickerPackEntry -> R.string.screen_room_remove_room_sticker_failed

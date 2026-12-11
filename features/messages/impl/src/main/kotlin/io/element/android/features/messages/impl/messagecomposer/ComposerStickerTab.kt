@@ -223,7 +223,8 @@ private fun StickerPackGrid(state: MessageComposerState, sharedPacks: List<Stick
                     if (state.canPublishPersonalStickerPacks && pack.roomId == state.stickerRoomId) {
                         RenameRoomStickerPackControl(pack, state)
                         RemovePublishedStickerPackControl(pack, state)
-                        ManageRoomStickerEntriesControl(pack, state)
+                        val fullPack = sharedPacks.first { it.roomId == pack.roomId && it.stateKey == pack.stateKey }
+                        ManageRoomStickerEntriesControl(fullPack, state)
                     }
                     pack.attribution?.let { Text(it, style = ElementTheme.typography.fontBodySmRegular) }
                     if (state.canChangeStickerPackSubscriptions) {
@@ -300,11 +301,36 @@ internal fun RenameRoomStickerPackDialogPreview() = ElementPreview {
 @Composable
 private fun ManageRoomStickerEntriesControl(pack: StickerPack, state: MessageComposerState) {
     var choosing by rememberSaveable(pack.stateKey) { mutableStateOf(false) }
+    var adding by rememberSaveable(pack.stateKey) { mutableStateOf(false) }
+    var selectedSourceUrl by rememberSaveable(pack.stateKey) { mutableStateOf<String?>(null) }
+    val sources = remember(state.personalStickerPacks, pack.stickers) {
+        val existingUrls = pack.stickers.mapTo(mutableSetOf(), PackSticker::url)
+        state.personalStickerPacks.asSequence().flatMap { it.stickers.asSequence() }
+            .filter { it.url.startsWith("mxc://") && it.url !in existingUrls }
+            .distinctBy(PackSticker::url)
+            .toList()
+    }
     var selectedShortcode by rememberSaveable(pack.stateKey) { mutableStateOf<String?>(null) }
     val sticker = pack.stickers.firstOrNull { it.shortcode == selectedShortcode }
     val label = stringResource(R.string.screen_room_manage_room_stickers)
     TextButton(onClick = { choosing = true }, enabled = !state.isPublishingPersonalStickerPack) { Text(label) }
-    if (sticker != null) {
+    if (adding) {
+        AddRoomStickerDialog(
+            sources = sources,
+            selected = sources.firstOrNull { it.url == selectedSourceUrl },
+            onSelect = { selectedSourceUrl = it.url },
+            onDismiss = {
+                if (selectedSourceUrl == null) adding = false
+                selectedSourceUrl = null
+            },
+            onAdd = { source ->
+                selectedSourceUrl = null
+                adding = false
+                choosing = false
+                state.eventSink(MessageComposerEvent.AddRoomStickerPackEntry(pack, source))
+            },
+        )
+    } else if (sticker != null) {
         val previousUrl = rememberSaveable(sticker.shortcode) { sticker.url }
         EditRoomStickerDescriptionDialog(
             initialDescription = sticker.body,
@@ -335,10 +361,54 @@ private fun ManageRoomStickerEntriesControl(pack: StickerPack, state: MessageCom
                 }
             },
             confirmButton = {
+                if (sources.isNotEmpty()) {
+                    TextButton(onClick = { adding = true }) { Text(stringResource(R.string.screen_room_add_room_sticker)) }
+                }
+            },
+            dismissButton = {
                 TextButton(onClick = { choosing = false }) { Text(stringResource(CommonStrings.action_cancel)) }
             },
         )
     }
+}
+
+@Composable
+private fun AddRoomStickerDialog(
+    sources: List<PackSticker>,
+    selected: PackSticker?,
+    onSelect: (PackSticker) -> Unit,
+    onDismiss: () -> Unit,
+    onAdd: (PackSticker) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.screen_room_add_room_sticker)) },
+        text = {
+            if (selected != null) {
+                Text(stringResource(R.string.screen_room_add_room_sticker_confirmation, selected.body.ifBlank { selected.shortcode }))
+            } else {
+                LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                    items(sources, key = PackSticker::url) { source ->
+                        TextButton(onClick = { onSelect(source) }) { Text(source.body.ifBlank { source.shortcode }) }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (selected != null) {
+                TextButton(onClick = { onAdd(selected) }) { Text(stringResource(R.string.screen_room_confirm_add_room_sticker)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
+        },
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun AddRoomStickerDialogPreview() = ElementPreview {
+    AddRoomStickerDialog(emptyList(), PackSticker("cat", "A waving cat", "mxc://example.org/cat", null), {}, {}, {})
 }
 
 @Composable

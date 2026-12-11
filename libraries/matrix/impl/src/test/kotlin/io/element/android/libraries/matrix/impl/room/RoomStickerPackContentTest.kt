@@ -56,4 +56,18 @@ class RoomStickerPackContentTest {
         val empty = removeStickerPackEntryContent(source, sticker)
         assertThat(Json.parseToJsonElement(empty)).isEqualTo(JsonObject(content + ("images" to JsonObject(emptyMap()))))
     }
+
+    @Test
+    fun `add preserves existing pack content and rejects duplicate or local media`() {
+        val content = Json.parseToJsonElement(source) as JsonObject
+        val images = content.getValue("images") as JsonObject
+        val sticker = PackSticker("dog", "A dog", "mxc://example.org/dog", null)
+        val updated = addStickerPackEntryContent(source, sticker)
+        val expectedEntry = Json.parseToJsonElement("""{"url":"mxc://example.org/dog","body":"A dog","usage":["sticker"]}""")
+        val expected = JsonObject(content + ("images" to JsonObject(images + ("dog" to expectedEntry))))
+        assertThat(Json.parseToJsonElement(updated)).isEqualTo(expected)
+        assertThat(runCatching { addStickerPackEntryContent(updated, sticker.copy(shortcode = "new")) }.isFailure).isTrue()
+        assertThat(runCatching { addStickerPackEntryContent(updated, sticker.copy(url = "mxc://example.org/other")) }.isFailure).isTrue()
+        assertThat(runCatching { addStickerPackEntryContent(source, sticker.copy(url = "file:///image.png")) }.isFailure).isTrue()
+    }
 }

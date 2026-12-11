@@ -6,9 +6,39 @@ package io.element.android.libraries.matrix.impl.room
 
 import io.element.android.libraries.matrix.api.room.PackSticker
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+
+private val matrixMediaUri = Regex("""mxc://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:]+\])(?::[0-9]+)?/[A-Za-z0-9_-]+""")
+private val imagePackShortcode = Regex("[A-Za-z0-9_-]{1,100}")
+
+internal fun addStickerPackEntryContent(contentJson: String, sticker: PackSticker): String {
+    require(sticker.url.length <= 2048 && matrixMediaUri.matches(sticker.url))
+    require(imagePackShortcode.matches(sticker.shortcode))
+    require(sticker.body.length in 1..1024 && sticker.body.isNotBlank() && sticker.body.none(Char::isISOControl))
+    val content = Json.parseToJsonElement(contentJson) as JsonObject
+    val images = content["images"] as JsonObject
+    check(sticker.shortcode !in images)
+    check(images.values.none { (it as? JsonObject)?.get("url") == JsonPrimitive(sticker.url) })
+    val image = buildJsonObject {
+        put("url", sticker.url)
+        put("body", sticker.body)
+        put("usage", JsonArray(listOf(JsonPrimitive("sticker"))))
+        sticker.info?.let { info ->
+            put("info", buildJsonObject {
+                info.width?.let { put("w", it) }
+                info.height?.let { put("h", it) }
+                info.size?.let { put("size", it) }
+                info.mimetype?.let { put("mimetype", it) }
+            })
+        }
+    }
+    return JsonObject(content + ("images" to JsonObject(images + (sticker.shortcode to image)))).toString()
+}
 
 internal fun renameStickerPackContent(contentJson: String, previousName: String?, name: String): String {
     require(name.length in 1..80 && name.isNotBlank() && name.none(Char::isISOControl))
