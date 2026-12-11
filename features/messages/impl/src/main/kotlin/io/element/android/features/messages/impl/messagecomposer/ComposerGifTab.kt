@@ -150,6 +150,7 @@ private fun GifCatalogueResults(
     val browsingCatalogue = section == GifSection.Catalogue
     var query by rememberSaveable(endpoint.toString()) { mutableStateOf("") }
     var items by remember(endpoint, query) { mutableStateOf(emptyList<RemoteGif>()) }
+    var loadedCursors by remember(endpoint, query) { mutableStateOf(emptySet<String?>()) }
     var nextCursor by remember(endpoint, query) { mutableStateOf<String?>(null) }
     var requestedCursor by remember(endpoint, query) { mutableStateOf<String?>(null) }
     var retry by remember(endpoint, query) { mutableIntStateOf(0) }
@@ -159,14 +160,15 @@ private fun GifCatalogueResults(
     var downloadError by remember(endpoint) { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(endpoint, query, requestedCursor, retry, section) {
-        if (!browsingCatalogue) return@LaunchedEffect
+        if (!browsingCatalogue || requestedCursor in loadedCursors) return@LaunchedEffect
         loading = true
         error = null
         if (requestedCursor == null && retry == 0) delay(300)
         runCatchingExceptions { catalogue.search(endpoint, query.trim(), requestedCursor) }
             .onSuccess { page ->
+                loadedCursors = loadedCursors + requestedCursor
                 items = (items + page.items).distinctBy(RemoteGif::id).take(150)
-                nextCursor = page.nextCursor?.takeUnless { it == requestedCursor || items.size >= 150 }
+                nextCursor = page.nextCursor?.takeUnless { it in loadedCursors || items.size >= 150 }
             }
             .onFailure { error = it.gifError() }
         loading = false

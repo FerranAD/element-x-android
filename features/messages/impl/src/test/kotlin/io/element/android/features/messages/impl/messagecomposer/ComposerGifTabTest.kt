@@ -27,6 +27,52 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class ComposerGifTabTest : RobolectricTest() {
     @Test
+    fun `pagination stops at a repeated cursor and keeps loaded results when switching sections`() = runComposeUiTest {
+        val requests = AtomicInteger()
+        val catalogue = RemoteGifCatalogue(
+            OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                requests.incrementAndGet()
+                val body = when (request.url.queryParameter("cursor")) {
+                    null -> """{"items":[{"id":"first","title":"First GIF"}],"next_cursor":"page-a"}"""
+                    "page-a" -> """{"items":[{"id":"second","title":"Second GIF"}],"next_cursor":"page-b"}"""
+                    "page-b" -> """{"items":[{"id":"third","title":"Third GIF"}],"next_cursor":"page-a"}"""
+                    else -> error("Unexpected cursor")
+                }
+                Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }.build()
+        )
+        setContent {
+            ElementPreview {
+                ComposerGifTab(
+                    enabledEndpoint = "https://example.org/catalogue/",
+                    eventSink = {},
+                    catalogue = catalogue,
+                )
+            }
+        }
+
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("First GIF").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Load more").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Second GIF").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Load more").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Third GIF").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Load more").assertDoesNotExist()
+
+        onNodeWithText("Favourite GIFs").performClick()
+        onNodeWithText("Show catalogue").performClick()
+        onNodeWithText("Third GIF").assertExists()
+        onNodeWithText("Load more").assertDoesNotExist()
+        runOnIdle { assertThat(requests.get()).isEqualTo(3) }
+    }
+
+    @Test
     fun `favourites preview a cached original and report an offline cache miss`() = runComposeUiTest {
         val endpoint = "https://example.org/catalogue/"
         val cachedOriginal = Base64.getDecoder().decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")
