@@ -78,6 +78,7 @@ import io.element.android.features.messages.impl.messagecomposer.ComposerEmojiPi
 import io.element.android.features.messages.impl.messagecomposer.DisabledComposerView
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerView
+import io.element.android.features.messages.impl.messagecomposer.ReceivedStickerPackChooser
 import io.element.android.features.messages.impl.messagecomposer.rememberComposerEmojiPickerHeightPx
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsPickerView
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerState
@@ -187,6 +188,7 @@ fun MessagesView(
 
     var availableHeightPx by remember { mutableIntStateOf(240) }
     val density = LocalDensity.current
+    ReceivedStickerPackChooser(state.composerState)
     val isEmojiPickerShown = state.composerState.emojiPickerState != ComposerEmojiPickerState.Hidden
     val emojiPickerHeightPx = rememberComposerEmojiPickerHeightPx(isShown = isEmojiPickerShown, availableHeightPx = availableHeightPx)
     val emojiPickerHeight = with(density) { emojiPickerHeightPx.toDp() }

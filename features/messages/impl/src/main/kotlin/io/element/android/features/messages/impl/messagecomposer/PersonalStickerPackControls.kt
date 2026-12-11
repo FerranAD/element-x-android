@@ -218,3 +218,42 @@ private fun PersonalStickerPackEditor(
 internal fun PersonalStickerPackEditorPreview() = ElementPreview {
     PersonalStickerPackEditor("My stickers", {}, PersonalStickerPack("pack", "My stickers"), {}, {}, {})
 }
+
+@Composable
+internal fun ReceivedStickerPackChooser(state: MessageComposerState) {
+    val sticker = state.receivedStickerToSave ?: return
+    val dismiss = { state.eventSink(MessageComposerEvent.DismissReceivedStickerPackChooser) }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.screen_room_add_sticker_to_pack)) },
+        text = {
+            LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
+                items(state.personalStickerPacks, key = PersonalStickerPack::id) { pack ->
+                    TextButton(
+                        enabled = pack.stickers.none { it.url == sticker.url },
+                        onClick = { state.eventSink(MessageComposerEvent.SaveReceivedStickerToPack(pack.id)) },
+                    ) { Text(pack.name) }
+                }
+            }
+        },
+        confirmButton = {
+            if (state.personalStickerPacks.size < 32) {
+                TextButton(onClick = { state.eventSink(MessageComposerEvent.SaveReceivedStickerToPack(null)) }) {
+                    Text(stringResource(R.string.screen_room_create_saved_stickers_pack))
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(CommonStrings.action_cancel)) } },
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun ReceivedStickerPackChooserPreview() = ElementPreview {
+    ReceivedStickerPackChooser(
+        aMessageComposerState().copy(
+            receivedStickerToSave = PackSticker("wave", "A wave", "mxc://example.org/wave", null),
+            personalStickerPacks = listOf(PersonalStickerPack("pack", "My stickers")),
+        ),
+    )
+}

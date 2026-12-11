@@ -59,10 +59,12 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRedactedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRtcNotificationContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemUnknownContent
 import io.element.android.features.messages.impl.timeline.model.event.captionOrNull
 import io.element.android.features.messages.impl.timeline.model.event.htmlCaptionOrNull
+import io.element.android.features.messages.impl.timeline.model.event.toPersonalPackSticker
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.selectedEventIdsInTimelineOrder
 import io.element.android.features.messages.impl.voicemessages.composer.DefaultVoiceMessageComposerPresenter
@@ -442,6 +444,13 @@ class MessagesPresenter(
             TimelineItemAction.Forward -> {
                 val eventId = targetEvent.eventId ?: return@launch
                 timelineState.eventSink(TimelineEvent.EnterSelectionMode(SelectionAction.Forward, eventId))
+            }
+            TimelineItemAction.SaveSticker -> {
+                if (room.info().isEncrypted == false && targetEvent.isRemote) {
+                    (targetEvent.content as? TimelineItemStickerContent)?.toPersonalPackSticker()?.let {
+                        composerState.eventSink(MessageComposerEvent.ChoosePackForReceivedSticker(it))
+                    }
+                }
             }
             TimelineItemAction.ReportContent -> handleReportAction(targetEvent)
             TimelineItemAction.EndPoll -> handleEndPollAction(targetEvent, timelineState)

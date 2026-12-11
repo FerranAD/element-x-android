@@ -11,6 +11,7 @@ package io.element.android.features.messages.impl.messagecomposer
 import androidx.compose.runtime.Stable
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.emoji.api.picker.EmojiPickerState
+import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
@@ -34,6 +35,7 @@ data class MessageComposerState(
     val resolveAtRoomMentionDisplay: () -> TextDisplay,
     val slashCommandAction: AsyncAction<Unit>,
     val eventSink: (MessageComposerEvent) -> Unit,
+    val receivedStickerToSave: PackSticker? = null,
     val personalStickerPacks: List<PersonalStickerPack> = emptyList(),
     val stickerPacks: AsyncAction<List<StickerPack>> = AsyncAction.Uninitialized,
     val canChoosePrivateStickerImage: Boolean = false,

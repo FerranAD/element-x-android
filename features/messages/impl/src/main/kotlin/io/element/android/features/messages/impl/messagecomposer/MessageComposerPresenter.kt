@@ -64,6 +64,7 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkBuilder
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.room.PackSticker
 import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
@@ -240,7 +241,8 @@ class MessageComposerPresenter(
         }
 
         var stickerPacks by remember(showEmojiPicker) { mutableStateOf<AsyncAction<List<StickerPack>>>(AsyncAction.Uninitialized) }
-        val personalStickerPacks = if (showEmojiPicker) {
+        var receivedStickerToSave by remember { mutableStateOf<PackSticker?>(null) }
+        val personalStickerPacks = if (showEmojiPicker || receivedStickerToSave != null) {
             remember { sessionPreferencesStore.personalStickerPacks() }.collectAsState(initial = emptyList()).value
         } else {
             emptyList()
@@ -363,6 +365,32 @@ class MessageComposerPresenter(
                     if (showEmojiPicker && room.info().isEncrypted == true) {
                         showEmojiPicker = false
                         privateStickerImagePicker.launch()
+                    }
+                }
+                is MessageComposerEvent.ChoosePackForReceivedSticker -> {
+                    if (room.info().isEncrypted == false) receivedStickerToSave = event.sticker
+                }
+                MessageComposerEvent.DismissReceivedStickerPackChooser -> receivedStickerToSave = null
+                is MessageComposerEvent.SaveReceivedStickerToPack -> {
+                    val sticker = receivedStickerToSave
+                    receivedStickerToSave = null
+                    if (sticker != null) {
+                        localCoroutineScope.launch {
+                        runCatchingExceptions {
+                            if (room.info().isEncrypted == false) {
+                                if (event.packId == null) {
+                                    sessionPreferencesStore.createPersonalStickerPack(
+                                        context.getString(R.string.screen_room_saved_stickers),
+                                        listOf(sticker),
+                                    )
+                                } else {
+                                    sessionPreferencesStore.addPersonalPackSticker(event.packId, sticker)
+                                }
+                            }
+                        }.onFailure {
+                            snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_personal_pack_edit_failed))
+                        }
+                    }
                     }
                 }
                 is MessageComposerEvent.ImportPersonalStickerPack -> localCoroutineScope.launch {
@@ -610,6 +638,7 @@ class MessageComposerPresenter(
             eventSink = ::handleEvent,
             stickerPacks = stickerPacks,
             personalStickerPacks = personalStickerPacks,
+            receivedStickerToSave = receivedStickerToSave,
             canChoosePrivateStickerImage = roomInfo.isEncrypted == true,
             canSendPackStickers = roomInfo.isEncrypted == false,
             isSendingSticker = isSendingSticker,

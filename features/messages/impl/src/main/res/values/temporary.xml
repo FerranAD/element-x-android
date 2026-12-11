@@ -34,4 +34,6 @@
     <string name="screen_room_export_sticker_pack">Export Matrix pack</string>
     <string name="screen_room_import_sticker_pack_failed">Could not import this Matrix sticker pack.</string>
     <string name="screen_room_export_sticker_pack_failed">Could not export this Matrix sticker pack.</string>
+    <string name="screen_room_saved_stickers">Saved stickers</string>
+    <string name="screen_room_create_saved_stickers_pack">Create a Saved stickers pack</string>
 </resources>
