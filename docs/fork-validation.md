@@ -47,4 +47,6 @@ The host build of the patched Matrix Rust SDK at `058d6ce` passed all 12 room at
 
 The unsigned F-Droid build at `8130143ec5` passed R8 and vital lint using the upstream SDK. Its universal APK SHA-256 is `a19d87b1d8ea41da4661fac2c0f3dd901f6f4937c77dd24f2b2cf66423f46886`. A copy signed with a disposable key passed verification of the package ID, version, certificate, four native ABIs, and 16 KiB alignment. The patched release guard rejected the cached four-ABI AAR because it lacks the sticker subscription binding. The local patched x86_64 AAR passed the same binding checks for its ABI. Preparing a patched universal release requires a four-ABI AAR from the current patch series.
 
+On `b4a025842d`, `:app:testFdroidDebugUnitTest` and `:app:lintFdroidDebug` completed successfully. Both app tests passed, covering intent handling and OAuth redirects. This is local F-Droid debug validation.
+
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
