@@ -29,6 +29,38 @@ class DefaultSessionPreferencesStoreTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
+    fun `GIF catalogue consent survives reopening and stays isolated by account and homeserver`() = runTest {
+        val filesDir = temporaryFolder.newFolder()
+        val context = mockk<Context>()
+        every { context.applicationContext } returns context
+        every { context.filesDir } returns filesDir
+        every { context.noBackupFilesDir } returns filesDir
+        val alice = UserId("@alice:example.org")
+        val endpoint = "https://catalogue.example.org/gifs"
+        val firstJob = Job()
+        try {
+            val store = DefaultSessionPreferencesStore(context, alice, CoroutineScope(firstJob + Dispatchers.IO))
+            assertThat(store.gifCatalogueEndpoint().first()).isNull()
+            store.setGifCatalogueEndpoint(endpoint)
+        } finally {
+            firstJob.cancelAndJoin()
+        }
+
+        val secondJob = Job()
+        try {
+            val scope = CoroutineScope(secondJob + Dispatchers.IO)
+            val reopened = DefaultSessionPreferencesStore(context, alice, scope)
+            val other = DefaultSessionPreferencesStore(context, UserId("@alice:example.net"), scope)
+            assertThat(reopened.gifCatalogueEndpoint().first()).isEqualTo(endpoint)
+            assertThat(other.gifCatalogueEndpoint().first()).isNull()
+            reopened.setGifCatalogueEndpoint(null)
+            assertThat(reopened.gifCatalogueEndpoint().first()).isNull()
+        } finally {
+            secondJob.cancelAndJoin()
+        }
+    }
+
+    @Test
     fun `sticker history and personal packs survive reopening and stay isolated by account`() = runTest {
         val filesDir = temporaryFolder.newFolder()
         val context = mockk<Context>()

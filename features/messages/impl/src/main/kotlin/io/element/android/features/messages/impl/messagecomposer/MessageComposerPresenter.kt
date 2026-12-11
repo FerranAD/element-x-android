@@ -117,6 +117,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -272,6 +273,11 @@ class MessageComposerPresenter(
         }
         var isSendingSticker by remember { mutableStateOf(false) }
         var isChangingStickerPackSubscription by remember { mutableStateOf(false) }
+        val gifCatalogueEndpoint = if (showEmojiPicker) {
+            remember { sessionPreferencesStore.gifCatalogueEndpoint() }.collectAsState(initial = null).value
+        } else {
+            null
+        }
         val favouriteStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted == false) {
             remember { sessionPreferencesStore.favouriteStickerUrls() }.collectAsState(initial = emptyList()).value
         } else {
@@ -384,10 +390,28 @@ class MessageComposerPresenter(
                 MessageComposerEvent.ClearRecentStickers -> localCoroutineScope.launch {
                     runCatchingExceptions { sessionPreferencesStore.clearRecentStickers() }
                 }
-                is MessageComposerEvent.PreviewRemoteGif -> {
-                    if (showEmojiPicker && room.info().isEncrypted != null) {
+                is MessageComposerEvent.ConfigureGifCatalogue -> {
+                    if (showEmojiPicker) {
                         localCoroutineScope.launch {
-                            val opened = previewValidatedImage(requiredMimeType = MimeTypes.Gif, canPreview = { room.info().isEncrypted != null }) {
+                            runCatchingExceptions {
+                                val endpoint = event.endpoint?.let { requireNotNull(RemoteGifCatalogue.parseEndpoint(it)).toString() }
+                                sessionPreferencesStore.setGifCatalogueEndpoint(endpoint)
+                            }.onFailure {
+                                snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_gif_catalogue_settings_failed))
+                            }
+                        }
+                    }
+                }
+                is MessageComposerEvent.PreviewRemoteGif -> {
+                    if (showEmojiPicker && gifCatalogueEndpoint == event.endpoint && room.info().isEncrypted != null) {
+                        localCoroutineScope.launch {
+                            val opened = previewValidatedImage(
+                                requiredMimeType = MimeTypes.Gif,
+                                canPreview = {
+                                    showEmojiPicker && room.info().isEncrypted != null &&
+                                        sessionPreferencesStore.gifCatalogueEndpoint().first() == event.endpoint
+                                },
+                            ) {
                                 event.bytes.inputStream().use(privateStickerImageValidator::stage)
                             }
                             if (opened) showEmojiPicker = false
@@ -887,6 +911,7 @@ class MessageComposerPresenter(
             isSendingSticker = isSendingSticker,
             canChangeStickerPackSubscriptions = room.canChangeStickerPackSubscriptions,
             isChangingStickerPackSubscription = isChangingStickerPackSubscription,
+            gifCatalogueEndpoint = gifCatalogueEndpoint,
             favouriteStickerUrls = favouriteStickerUrls,
             recentStickerUrls = recentStickerUrls,
         )
@@ -1105,12 +1130,12 @@ class MessageComposerPresenter(
         )
     }
 
-    private suspend fun previewValidatedImage(uri: Uri, requiredMimeType: String? = null, canPreview: () -> Boolean): Boolean =
+    private suspend fun previewValidatedImage(uri: Uri, requiredMimeType: String? = null, canPreview: suspend () -> Boolean): Boolean =
         previewValidatedImage(requiredMimeType, canPreview) { privateStickerImageValidator.stage(uri) }
 
     private suspend fun previewValidatedImage(
         requiredMimeType: String?,
-        canPreview: () -> Boolean,
+        canPreview: suspend () -> Boolean,
         stageImage: () -> PrivateStickerImageValidator.StagedImage,
     ): Boolean {
         var stagedImage: PrivateStickerImageValidator.StagedImage? = null

@@ -130,6 +130,7 @@ import io.mockk.mockk
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -870,6 +871,24 @@ class MessageComposerPresenterTest : RobolectricTest() {
                 assertThat(attachment.localMedia.info.mimeType).isEqualTo("image/gif")
                 assertThat(attachment.sendAsFile).isFalse()
             }
+        }
+    }
+
+    @Test
+    fun `present - loads catalogue consent and clears it when online GIFs are disabled`() = runTest {
+        val endpoint = "https://example.org/catalogue"
+        val preferences = InMemorySessionPreferencesStore().apply { setGifCatalogueEndpoint(endpoint) }
+        val presenter = createPresenter(sessionPreferencesStore = preferences)
+        presenter.test {
+            val closed = awaitFirstItem()
+            assertThat(closed.gifCatalogueEndpoint).isNull()
+            closed.eventSink(MessageComposerEvent.OpenEmojiPicker)
+            val opened = consumeItemsUntilPredicate { it.gifCatalogueEndpoint == endpoint }.last()
+            opened.eventSink(MessageComposerEvent.ConfigureGifCatalogue(null))
+            val disabled = consumeItemsUntilPredicate { it.gifCatalogueEndpoint == null }.last()
+            disabled.eventSink(MessageComposerEvent.ConfigureGifCatalogue("http://example.org"))
+            expectNoEvents()
+            assertThat(preferences.gifCatalogueEndpoint().first()).isNull()
         }
     }
 

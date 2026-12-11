@@ -34,9 +34,12 @@ import kotlinx.coroutines.delay
 import okhttp3.HttpUrl
 
 @Composable
-internal fun ComposerGifTab(eventSink: (MessageComposerEvent) -> Unit, catalogue: RemoteGifCatalogue = remember { RemoteGifCatalogue() }) {
+internal fun ComposerGifTab(
+    enabledEndpoint: String?,
+    eventSink: (MessageComposerEvent) -> Unit,
+    catalogue: RemoteGifCatalogue = remember { RemoteGifCatalogue() },
+) {
     var configuring by rememberSaveable { mutableStateOf(false) }
-    var enabledEndpoint by rememberSaveable { mutableStateOf<String?>(null) }
     val endpoint = remember(enabledEndpoint) { enabledEndpoint?.let(RemoteGifCatalogue::parseEndpoint) }
     Column(Modifier.fillMaxSize()) {
         Row {
@@ -48,20 +51,20 @@ internal fun ComposerGifTab(eventSink: (MessageComposerEvent) -> Unit, catalogue
                     Text(stringResource(R.string.screen_room_enable_gif_catalogue))
                 }
             } else {
-                TextButton(onClick = { enabledEndpoint = null }) {
+                TextButton(onClick = { eventSink(MessageComposerEvent.ConfigureGifCatalogue(null)) }) {
                     Text(stringResource(R.string.screen_room_disable_gif_catalogue))
                 }
             }
         }
         if (endpoint != null) {
-            GifCatalogueResults(endpoint, catalogue) { eventSink(MessageComposerEvent.PreviewRemoteGif(it)) }
+            GifCatalogueResults(endpoint, catalogue) { eventSink(MessageComposerEvent.PreviewRemoteGif(endpoint.toString(), it)) }
         }
     }
     if (configuring) {
         GifCatalogueConsentDialog(
             onDismiss = { configuring = false },
             onEnable = {
-                enabledEndpoint = it.toString()
+                eventSink(MessageComposerEvent.ConfigureGifCatalogue(it.toString()))
                 configuring = false
             },
         )
@@ -171,7 +174,7 @@ private fun Throwable.gifError(): Int = if (this is GifCatalogueRateLimited) {
 @PreviewsDayNight
 @Composable
 internal fun ComposerGifTabPreview() = ElementPreview {
-    ComposerGifTab(eventSink = {})
+    ComposerGifTab(enabledEndpoint = null, eventSink = {})
 }
 
 @PreviewsDayNight

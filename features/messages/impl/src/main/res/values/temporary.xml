@@ -80,4 +80,5 @@
     <string name="screen_room_gif_catalogue_more">Load more</string>
     <string name="screen_room_gif_catalogue_rate_limited">The catalogue is receiving too many requests. Try again shortly.</string>
     <string name="screen_room_gif_catalogue_failed">Couldn’t load GIFs. Check your connection and catalogue address.</string>
+    <string name="screen_room_gif_catalogue_settings_failed">Couldn’t save GIF catalogue settings. Try again.</string>
 </resources>

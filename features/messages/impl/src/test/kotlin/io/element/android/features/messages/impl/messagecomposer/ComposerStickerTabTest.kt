@@ -6,6 +6,7 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -73,7 +74,20 @@ class ComposerStickerTabTest : RobolectricTest() {
                     .build()
             }.build(),
         )
-        setSafeContent { ComposerGifTab(eventSink = {}, catalogue = catalogue) }
+        val endpoint = mutableStateOf<String?>(null)
+        val changes = mutableListOf<String?>()
+        setSafeContent {
+            ComposerGifTab(
+                enabledEndpoint = endpoint.value,
+                eventSink = { event ->
+                    if (event is MessageComposerEvent.ConfigureGifCatalogue) {
+                        changes.add(event.endpoint)
+                        endpoint.value = event.endpoint
+                    }
+                },
+                catalogue = catalogue,
+            )
+        }
 
         runOnIdle { assertThat(requests.get()).isEqualTo(0) }
         val enable = hasText("Enable online GIFs") and hasClickAction()
@@ -84,7 +98,10 @@ class ComposerStickerTabTest : RobolectricTest() {
         onNode(enable and hasAnyAncestor(isDialog())).performClick()
         waitUntil(timeoutMillis = 5_000) { requests.get() > 0 }
         onNodeWithText("Disable online GIFs").performClick()
-        runOnIdle { assertThat(requests.get()).isEqualTo(1) }
+        runOnIdle {
+            assertThat(requests.get()).isEqualTo(1)
+            assertThat(changes).containsExactly("https://example.org/catalogue", null).inOrder()
+        }
     }
 
     @Test

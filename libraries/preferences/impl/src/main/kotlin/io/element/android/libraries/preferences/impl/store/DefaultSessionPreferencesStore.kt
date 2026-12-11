@@ -57,6 +57,7 @@ class DefaultSessionPreferencesStore(
     private val showLowPriorityUnreadCount = booleanPreferencesKey("showLowPriorityUnreadCount")
     private val lowPriorityRoomsExpanded = booleanPreferencesKey("lowPriorityRoomsExpanded")
     private val personalStickerPacks = stringSetPreferencesKey("personalStickerPacks")
+    private val gifCatalogueEndpoint = stringPreferencesKey("gifCatalogueEndpoint")
     private val favouriteStickerUrls = stringPreferencesKey("favouriteStickerUrls")
     private val recentStickerUrls = stringPreferencesKey("recentStickerUrls")
     private val compressMediaPreset = stringPreferencesKey("compressMediaPreset")
@@ -138,6 +139,14 @@ class DefaultSessionPreferencesStore(
             prefs.remove(collapseLowPriorityByDefault)
             prefs.remove(lowPriorityRoomsExpanded)
             prefs.remove(showLowPriorityUnreadCount)
+        }
+    }
+
+    override fun gifCatalogueEndpoint(): Flow<String?> = store.data.map { it[gifCatalogueEndpoint] }
+
+    override suspend fun setGifCatalogueEndpoint(endpoint: String?) {
+        store.edit { preferences ->
+            if (endpoint == null) preferences.remove(gifCatalogueEndpoint) else preferences[gifCatalogueEndpoint] = endpoint
         }
     }
 

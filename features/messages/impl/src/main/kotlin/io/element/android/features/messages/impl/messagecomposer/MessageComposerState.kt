@@ -51,6 +51,7 @@ data class MessageComposerState(
     val isSendingSticker: Boolean = false,
     val canChangeStickerPackSubscriptions: Boolean = false,
     val isChangingStickerPackSubscription: Boolean = false,
+    val gifCatalogueEndpoint: String? = null,
     val favouriteStickerUrls: List<String> = emptyList(),
     val recentStickerUrls: List<String> = emptyList(),
 )
