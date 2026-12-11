@@ -25,7 +25,8 @@ fail() {
 [[ $version_code =~ ^[1-9][0-9]*$ ]] || fail "Expected a positive Android version code."
 
 signature=$("$build_tools/apksigner" verify --print-certs "$apk")
-actual_cert=$(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' <<< "$signature")
+actual_cert=$(sed -nE 's/^(Signer #[0-9]+|V[0-9]+(\.[0-9]+)? Signer( #[0-9]+)?:) certificate SHA-256 digest: ([[:xdigit:]]{64})$/\4/p' <<< "$signature" |
+    tr '[:upper:]' '[:lower:]' | sort -u)
 [[ ${actual_cert,,} == "$expected_cert" ]] || fail "APK signer does not match the expected release certificate."
 
 badging=$("$build_tools/aapt2" dump badging "$apk")
