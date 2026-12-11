@@ -520,18 +520,23 @@ class MessageComposerPresenter(
                                         room.renameStickerPack(event.pack.stateKey, event.pack.displayName, event.name)
                                     is MessageComposerEvent.EditRoomStickerDescription ->
                                         room.editStickerDescription(event.pack.stateKey, event.sticker, event.description)
+                                    is MessageComposerEvent.RemoveRoomStickerPackEntry -> room.removeStickerPackEntry(event.pack.stateKey, event.sticker)
                                 }
                                 result.fold(
                                     onSuccess = {
                                         val current = (stickerPacks as? AsyncAction.Success)?.data
                                         if (current != null) {
-                                            stickerPacks = AsyncAction.Success(current.map { pack ->
+                                            stickerPacks = AsyncAction.Success(current.mapNotNull { pack ->
                                                 if (pack.roomId == room.roomId && pack.stateKey == event.pack.stateKey) {
                                                     when (event) {
                                                         is MessageComposerEvent.RenameRoomStickerPack -> pack.copy(displayName = event.name)
                                                         is MessageComposerEvent.EditRoomStickerDescription -> pack.copy(stickers = pack.stickers.map {
                                                             if (it.shortcode == event.sticker.shortcode) it.copy(body = event.description) else it
                                                         })
+                                                        is MessageComposerEvent.RemoveRoomStickerPackEntry -> {
+                                                            val remaining = pack.stickers.filterNot { it.shortcode == event.sticker.shortcode }
+                                                            if (remaining.isEmpty()) null else pack.copy(stickers = remaining)
+                                                        }
                                                     }
                                                 } else {
                                                     pack
@@ -543,6 +548,7 @@ class MessageComposerPresenter(
                                         val message = when (event) {
                                             is MessageComposerEvent.RenameRoomStickerPack -> R.string.screen_room_rename_room_sticker_pack_failed
                                             is MessageComposerEvent.EditRoomStickerDescription -> R.string.screen_room_edit_room_sticker_description_failed
+                                            is MessageComposerEvent.RemoveRoomStickerPackEntry -> R.string.screen_room_remove_room_sticker_failed
                                         }
                                         snackbarDispatcher.post(SnackbarMessage(message))
                                     },

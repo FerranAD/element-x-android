@@ -23,11 +23,21 @@ internal fun renameStickerPackContent(contentJson: String, previousName: String?
 
 internal fun editStickerDescriptionContent(contentJson: String, sticker: PackSticker, description: String): String {
     require(description.length in 1..1024 && description.isNotBlank() && description.none(Char::isISOControl))
+    return updateStickerPackEntry(contentJson, sticker) { image ->
+        JsonObject(image + ("body" to JsonPrimitive(description)))
+    }
+}
+
+internal fun removeStickerPackEntryContent(contentJson: String, sticker: PackSticker): String =
+    updateStickerPackEntry(contentJson, sticker) { null }
+
+private fun updateStickerPackEntry(contentJson: String, sticker: PackSticker, update: (JsonObject) -> JsonObject?): String {
     val content = Json.parseToJsonElement(contentJson) as JsonObject
     val images = content["images"] as JsonObject
     val image = images[sticker.shortcode] as JsonObject
     val currentBody = (image["body"] as? JsonPrimitive)?.contentOrNull ?: sticker.shortcode
     check(currentBody == sticker.body && (image["url"] as? JsonPrimitive)?.contentOrNull == sticker.url)
-    val updated = JsonObject(image + ("body" to JsonPrimitive(description)))
-    return JsonObject(content + ("images" to JsonObject(images + (sticker.shortcode to updated)))).toString()
+    val updated = update(image)
+    val updatedImages = if (updated == null) images - sticker.shortcode else images + (sticker.shortcode to updated)
+    return JsonObject(content + ("images" to JsonObject(updatedImages))).toString()
 }

@@ -94,23 +94,31 @@ def verify_room_pack_lifecycle(room_path, pack, writer):
     request('PUT', state_path, pack, writer)
     assert request('GET', state_path, token=token) == pack
 
-    updated = {**pack, 'pack': {**pack['pack'], 'display_name': 'Updated smoke pack'}}
+    updated = {
+        **pack,
+        'pack': {**pack['pack'], 'display_name': 'Updated smoke pack'},
+        'images': {**pack['images'], 'alternate': {**pack['images']['smoke'], 'body': 'Alternate sticker'}},
+    }
     request('PUT', state_path, updated, writer)
     assert request('GET', state_path, token=token) == updated
 
-    empty = {'images': {}}
+    remaining = {**updated, 'images': {'smoke': updated['images']['smoke']}}
     try:
-        request('PUT', state_path, empty, token)
+        request('PUT', state_path, remaining, token)
     except HTTPError as error:
         assert error.code == 403
         assert json.load(error)['errcode'] == 'M_FORBIDDEN'
     else:
-        raise AssertionError('The non-privileged room member cleared the image pack')
+        raise AssertionError('The non-privileged room member removed an image pack entry')
     assert request('GET', state_path, token=token) == updated
 
+    request('PUT', state_path, remaining, writer)
+    assert request('GET', state_path, token=token) == remaining
+
+    empty = {'images': {}}
     request('PUT', state_path, empty, writer)
     assert request('GET', state_path, token=token) == empty
-    print('Room pack lifecycle passed. A second account observed publication, update and removal. Synapse denied removal without permission.')
+    print('Room pack lifecycle passed. A second account observed publication, update, entry removal and pack removal. Synapse denied entry removal without permission.')
 
 
 def received_sticker(room, checkpoint, expected, token):
@@ -151,6 +159,10 @@ database:
 media_store_path: {root}/media
 signing_key_path: {root}/signing.key
 report_stats: false
+# The fixture sends several room state updates in one burst.
+rc_message:
+  per_second: 1
+  burst_count: 20
 enable_registration: true
 enable_registration_without_verification: true
 trusted_key_servers: []

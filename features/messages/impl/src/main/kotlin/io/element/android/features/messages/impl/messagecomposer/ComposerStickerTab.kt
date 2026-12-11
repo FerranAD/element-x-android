@@ -223,7 +223,7 @@ private fun StickerPackGrid(state: MessageComposerState, sharedPacks: List<Stick
                     if (state.canPublishPersonalStickerPacks && pack.roomId == state.stickerRoomId) {
                         RenameRoomStickerPackControl(pack, state)
                         RemovePublishedStickerPackControl(pack, state)
-                        EditRoomStickerDescriptionsControl(pack, state)
+                        ManageRoomStickerEntriesControl(pack, state)
                     }
                     pack.attribution?.let { Text(it, style = ElementTheme.typography.fontBodySmRegular) }
                     if (state.canChangeStickerPackSubscriptions) {
@@ -298,16 +298,22 @@ internal fun RenameRoomStickerPackDialogPreview() = ElementPreview {
 }
 
 @Composable
-private fun EditRoomStickerDescriptionsControl(pack: StickerPack, state: MessageComposerState) {
+private fun ManageRoomStickerEntriesControl(pack: StickerPack, state: MessageComposerState) {
     var choosing by rememberSaveable(pack.stateKey) { mutableStateOf(false) }
     var selectedShortcode by rememberSaveable(pack.stateKey) { mutableStateOf<String?>(null) }
     val sticker = pack.stickers.firstOrNull { it.shortcode == selectedShortcode }
-    val label = stringResource(R.string.screen_room_edit_room_sticker_description)
+    val label = stringResource(R.string.screen_room_manage_room_stickers)
     TextButton(onClick = { choosing = true }, enabled = !state.isPublishingPersonalStickerPack) { Text(label) }
     if (sticker != null) {
         val previousUrl = rememberSaveable(sticker.shortcode) { sticker.url }
         EditRoomStickerDescriptionDialog(
             initialDescription = sticker.body,
+            stickerName = sticker.shortcode,
+            onRemove = { previousBody ->
+                choosing = false
+                selectedShortcode = null
+                state.eventSink(MessageComposerEvent.RemoveRoomStickerPackEntry(pack, sticker.copy(body = previousBody, url = previousUrl)))
+            },
             onDismiss = { selectedShortcode = null },
             onSave = { previousBody, description ->
                 choosing = false
@@ -336,20 +342,36 @@ private fun EditRoomStickerDescriptionsControl(pack: StickerPack, state: Message
 }
 
 @Composable
-private fun EditRoomStickerDescriptionDialog(initialDescription: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+private fun EditRoomStickerDescriptionDialog(
+    initialDescription: String,
+    stickerName: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit,
+    onRemove: (String) -> Unit,
+) {
     val previousBody = rememberSaveable { initialDescription }
     var body by rememberSaveable { mutableStateOf(previousBody) }
+    var confirmingRemoval by rememberSaveable { mutableStateOf(false) }
+    if (confirmingRemoval) {
+        RemoveRoomStickerDialog(previousBody.ifBlank { stickerName }, { confirmingRemoval = false }) { onRemove(previousBody) }
+        return
+    }
     val trimmed = body.trim()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.screen_room_edit_room_sticker_description)) },
         text = {
-            TextField(
-                value = body,
-                onValueChange = { body = it.take(1024) },
-                label = stringResource(CommonStrings.common_description),
-                singleLine = true,
-            )
+            Column {
+                TextField(
+                    value = body,
+                    onValueChange = { body = it.take(1024) },
+                    label = stringResource(CommonStrings.common_description),
+                    singleLine = true,
+                )
+                TextButton(onClick = { confirmingRemoval = true }) {
+                    Text(stringResource(R.string.screen_room_remove_room_sticker))
+                }
+            }
         },
         confirmButton = {
             TextButton(
@@ -366,7 +388,28 @@ private fun EditRoomStickerDescriptionDialog(initialDescription: String, onDismi
 @PreviewsDayNight
 @Composable
 internal fun EditRoomStickerDescriptionDialogPreview() = ElementPreview {
-    EditRoomStickerDescriptionDialog("A waving cat", {}, { _, _ -> })
+    EditRoomStickerDescriptionDialog("A waving cat", "cat", {}, { _, _ -> }, {})
+}
+
+@Composable
+private fun RemoveRoomStickerDialog(stickerName: String, onDismiss: () -> Unit, onRemove: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.screen_room_remove_room_sticker)) },
+        text = { Text(stringResource(R.string.screen_room_remove_room_sticker_description, stickerName)) },
+        confirmButton = {
+            TextButton(onClick = onRemove) { Text(stringResource(CommonStrings.action_remove)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
+        },
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun RemoveRoomStickerDialogPreview() = ElementPreview {
+    RemoveRoomStickerDialog("A waving cat", {}, {})
 }
 
 @Composable

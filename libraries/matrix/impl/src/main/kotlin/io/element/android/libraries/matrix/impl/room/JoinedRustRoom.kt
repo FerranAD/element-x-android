@@ -143,6 +143,9 @@ class JoinedRustRoom(
     override suspend fun editStickerDescription(stateKey: String, sticker: PackSticker, description: String): Result<Unit> =
         updateStickerPack(stateKey) { editStickerDescriptionContent(it, sticker, description) }
 
+    override suspend fun removeStickerPackEntry(stateKey: String, sticker: PackSticker): Result<Unit> =
+        updateStickerPack(stateKey) { removeStickerPackEntryContent(it, sticker) }
+
     private suspend fun updateStickerPack(stateKey: String, update: (String) -> String): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
             checkCanWriteStickerPack()

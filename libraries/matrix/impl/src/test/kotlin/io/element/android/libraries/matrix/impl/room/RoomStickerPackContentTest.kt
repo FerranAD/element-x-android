@@ -7,6 +7,7 @@ package io.element.android.libraries.matrix.impl.room
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.room.PackSticker
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.junit.Test
 
 class RoomStickerPackContentTest {
@@ -38,5 +39,21 @@ class RoomStickerPackContentTest {
         assertThat(Json.parseToJsonElement(updated)).isEqualTo(Json.parseToJsonElement(expected))
         assertThat(runCatching { editStickerDescriptionContent(updated, sticker, "A different cat") }.isFailure).isTrue()
         assertThat(runCatching { editStickerDescriptionContent(source, sticker.copy(url = "mxc://example.org/old"), "A cat") }.isFailure).isTrue()
+    }
+
+    @Test
+    fun `remove targets the shortcode even when images share a media URI`() {
+        val content = Json.parseToJsonElement(source) as JsonObject
+        val images = content.getValue("images") as JsonObject
+        val sharedImage = images.getValue("cat")
+        val twoEntries = JsonObject(content + ("images" to JsonObject(images + ("kitten" to sharedImage))))
+        val sticker = PackSticker("cat", "cat", "mxc://example.org/cat", null)
+        val updated = removeStickerPackEntryContent(twoEntries.toString(), sticker)
+        val expected = JsonObject(content + ("images" to JsonObject(mapOf("kitten" to sharedImage))))
+        assertThat(Json.parseToJsonElement(updated)).isEqualTo(expected)
+        assertThat(runCatching { removeStickerPackEntryContent(updated, sticker) }.isFailure).isTrue()
+        assertThat(runCatching { removeStickerPackEntryContent(source, sticker.copy(url = "mxc://example.org/old")) }.isFailure).isTrue()
+        val empty = removeStickerPackEntryContent(source, sticker)
+        assertThat(Json.parseToJsonElement(empty)).isEqualTo(JsonObject(content + ("images" to JsonObject(emptyMap()))))
     }
 }

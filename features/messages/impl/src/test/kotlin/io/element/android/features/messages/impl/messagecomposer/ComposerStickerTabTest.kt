@@ -160,7 +160,7 @@ class ComposerStickerTabTest : RobolectricTest() {
     }
 
     @Test
-    fun `edit description targets the selected shortcode in the current room pack`() = runAndroidComposeUiTest {
+    fun `edit and confirmed removal target the selected shortcode in the current room pack`() = runAndroidComposeUiTest {
         val roomId = RoomId("!current:example.org")
         val sticker = PackSticker("cat", "Cat", "mxc://example.org/cat", null)
         val pack = StickerPack(roomId, "", "Animals", null, listOf(sticker, sticker.copy(shortcode = "kitten", body = "Kitten")))
@@ -177,12 +177,25 @@ class ComposerStickerTabTest : RobolectricTest() {
             )
         }
 
-        onNode(hasText("Edit sticker description") and hasClickAction()).performClick()
+        onNode(hasText("Manage stickers") and hasClickAction()).performClick()
         onNode(hasText("Cat") and hasClickAction()).performClick()
         onNode(hasText("Cat") and hasSetTextAction()).performTextReplacement("A waving cat")
         onNodeWithText("Save").performClick()
 
-        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.EditRoomStickerDescription(pack, sticker, "A waving cat")) }
+        runOnIdle {
+            assertThat(events).containsExactly(MessageComposerEvent.EditRoomStickerDescription(pack, sticker, "A waving cat"))
+            events.clear()
+        }
+
+        onNode(hasText("Manage stickers") and hasClickAction()).performClick()
+        onNode(hasText("Cat") and hasClickAction()).performClick()
+        onNodeWithText("Remove sticker from pack").performClick()
+        onNodeWithText("Cancel").performClick()
+        runOnIdle { assertThat(events).isEmpty() }
+
+        onNodeWithText("Remove sticker from pack").performClick()
+        onNodeWithText("Remove").performClick()
+        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.RemoveRoomStickerPackEntry(pack, sticker)) }
     }
 
     @Test
