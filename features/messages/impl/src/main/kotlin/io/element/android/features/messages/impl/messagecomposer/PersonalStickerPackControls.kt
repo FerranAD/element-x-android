@@ -39,6 +39,7 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
     var managing by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var previewUrl by rememberSaveable(editingId) { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     TextButton(onClick = { managing = true }) { Text(stringResource(R.string.screen_room_personal_sticker_packs)) }
     if (!managing) return
@@ -54,6 +55,21 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
     }
     val closeEditor = { editing = false }
     if (editing) {
+        val preview = pack?.stickers?.find { it.url == previewUrl }
+        if (preview != null) {
+            StickerPreviewDialog(
+                sticker = preview,
+                state = state,
+                onDismiss = { previewUrl = null },
+                onSend = {
+                    previewUrl = null
+                    managing = false
+                    closeEditor()
+                    state.eventSink(MessageComposerEvent.SendSticker(preview))
+                },
+            )
+            return
+        }
         PersonalStickerPackEditor(
             name = name,
             onNameChange = { name = it },
@@ -70,12 +86,8 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
                 state.eventSink(MessageComposerEvent.DeletePersonalStickerPack(target))
                 closeEditor()
             },
-            canSendStickers = state.canSendPackStickers && !state.isSendingSticker,
-            onSendSticker = {
-                managing = false
-                closeEditor()
-                state.eventSink(MessageComposerEvent.SendSticker(it))
-            },
+            canPreviewStickers = state.canSendPackStickers,
+            onPreviewSticker = { previewUrl = it.url },
             onDescribeSticker = { target, sticker, description ->
                 state.eventSink(MessageComposerEvent.DescribePersonalPackSticker(target.id, sticker.url, description))
             },
@@ -136,8 +148,8 @@ private fun PersonalStickerPackEditor(
     onDelete: (PersonalStickerPack) -> Unit,
     onDismiss: () -> Unit,
     onExport: () -> Unit = {},
-    canSendStickers: Boolean = false,
-    onSendSticker: (PackSticker) -> Unit = {},
+    canPreviewStickers: Boolean = false,
+    onPreviewSticker: (PackSticker) -> Unit = {},
     onDescribeSticker: (PersonalStickerPack, PackSticker, String) -> Unit = { _, _, _ -> },
     onMoveSticker: (PersonalStickerPack, PackSticker, Boolean) -> Unit = { _, _, _ -> },
     onRemoveSticker: (PersonalStickerPack, PackSticker) -> Unit = { _, _ -> },
@@ -188,8 +200,8 @@ private fun PersonalStickerPackEditor(
                             Column {
                                 Row {
                                     TextButton(
-                                        enabled = canSendStickers,
-                                        onClick = { onSendSticker(sticker) },
+                                        enabled = canPreviewStickers,
+                                        onClick = { onPreviewSticker(sticker) },
                                         modifier = Modifier.weight(1f),
                                     ) { Text(sticker.body.ifBlank { sticker.shortcode }) }
                                     IconButton(onClick = {

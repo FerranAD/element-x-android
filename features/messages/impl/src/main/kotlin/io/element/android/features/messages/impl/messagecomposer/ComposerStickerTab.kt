@@ -95,11 +95,14 @@ private fun SharedStickerPacks(state: MessageComposerState) {
             TextButton(onClick = loadPacks) { Text(stringResource(CommonStrings.action_retry)) }
         }
         is AsyncAction.Success -> {
-            if (packs.data.isEmpty()) {
+            if (packs.data.isEmpty() && state.personalStickerPacks.none { it.stickers.isNotEmpty() }) {
                 Text(stringResource(R.string.screen_room_sticker_packs_empty))
             } else {
-                val available = remember(packs.data) {
-                    packs.data.asSequence().flatMap { it.stickers.asSequence() }.associateBy { it.url }
+                val available = remember(packs.data, state.personalStickerPacks) {
+                    buildMap {
+                        packs.data.forEach { pack -> pack.stickers.forEach { put(it.url, it) } }
+                        state.personalStickerPacks.forEach { pack -> pack.stickers.forEach { put(it.url, it) } }
+                    }
                 }
                 var previewUrl by rememberSaveable { mutableStateOf<String?>(null) }
                 previewUrl?.let(available::get)?.let { sticker ->
@@ -163,7 +166,7 @@ private fun SharedStickerPacks(state: MessageComposerState) {
                         }
                         stickerItems(recentStickers, state, onPreview)
                     }
-                    if (visiblePacks.isEmpty()) {
+                    if (visiblePacks.isEmpty() && (query.isNotEmpty() || packs.data.isNotEmpty())) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(R.string.screen_room_no_matching_stickers))
                         }
@@ -263,7 +266,15 @@ private fun LazyGridScope.stickerItems(stickers: List<PackSticker>, state: Messa
 }
 
 @Composable
-private fun StickerPreviewDialog(sticker: PackSticker, state: MessageComposerState, onDismiss: () -> Unit) {
+internal fun StickerPreviewDialog(
+    sticker: PackSticker,
+    state: MessageComposerState,
+    onDismiss: () -> Unit,
+    onSend: () -> Unit = {
+        onDismiss()
+        state.eventSink(MessageComposerEvent.SendSticker(sticker))
+    },
+) {
     val favouriteAction = if (sticker.url in state.favouriteStickerUrls) {
         R.string.screen_room_remove_favourite_sticker
     } else {
@@ -306,11 +317,8 @@ private fun StickerPreviewDialog(sticker: PackSticker, state: MessageComposerSta
         },
         confirmButton = {
             TextButton(
-                enabled = !state.isSendingSticker,
-                onClick = {
-                    onDismiss()
-                    state.eventSink(MessageComposerEvent.SendSticker(sticker))
-                },
+                enabled = state.canSendPackStickers && !state.isSendingSticker,
+                onClick = onSend,
             ) {
                 Text(stringResource(CommonStrings.action_send))
             }
@@ -362,7 +370,7 @@ internal fun ComposerStickerTabPreview(
 internal fun StickerPreviewDialogPreview() = ElementPreview {
     StickerPreviewDialog(
         sticker = PackSticker("wave", "A wave", "mxc://example.org/wave", info = null),
-        state = aMessageComposerState(),
+        state = aMessageComposerState().copy(canSendPackStickers = true),
         onDismiss = {},
     )
 }
