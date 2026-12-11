@@ -43,4 +43,6 @@ Source commit `9f598b385b` built successfully with `:app:assembleFdroidDebug`, i
 
 The media upload suite passed 29 tests with eight existing skips. An animated GIF regression test runs the real preprocessor and media sender with image compression enabled. It verifies the original bytes, MIME type, dimensions, and size at the Matrix timeline interface using a test double. Android delivery and recipient playback still need a device check.
 
+The host build of the patched Matrix Rust SDK at `058d6ce` passed all 12 room attachment integration tests. Its mock homeserver checks include the encrypted attachment upload MIME type and the animated image flag. These SDK tests and the Android GIF handoff regression cover different stages of sending. Encrypted GIF delivery to a second account still needs an end-to-end check.
+
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
