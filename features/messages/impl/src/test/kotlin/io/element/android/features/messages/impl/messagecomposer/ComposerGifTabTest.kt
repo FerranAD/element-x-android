@@ -7,14 +7,18 @@
 package io.element.android.features.messages.impl.messagecomposer
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.messages.impl.attachments.CatalogueGifReference
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.tests.testutils.robolectric.RobolectricTest
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -23,9 +27,67 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Test
 import java.io.IOException
 import java.util.Base64
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 class ComposerGifTabTest : RobolectricTest() {
+    @Test
+    fun `changing the query cancels the pending search and shows only the new results`() = runComposeUiTest {
+        val oldSearchStarted = AtomicBoolean()
+        val oldSearchCancelled = AtomicBoolean()
+        val releaseOldSearch = CountDownLatch(1)
+        val client = OkHttpClient.Builder()
+            .eventListener(object : EventListener() {
+                override fun canceled(call: Call) {
+                    if (call.request().url.queryParameter("q") == "old") oldSearchCancelled.set(true)
+                }
+            })
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val body = when (request.url.queryParameter("q")) {
+                    "old" -> {
+                        oldSearchStarted.set(true)
+                        if (!releaseOldSearch.await(15, TimeUnit.SECONDS)) throw IOException("Test search timed out")
+                        """{"items":[{"id":"stale","title":"Stale GIF"}]}"""
+                    }
+                    "new" -> """{"items":[{"id":"current","title":"Current GIF"}]}"""
+                    else -> """{"items":[]}"""
+                }
+                Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+        val catalogue = RemoteGifCatalogue(client)
+        setContent {
+            ElementPreview {
+                ComposerGifTab(
+                    enabledEndpoint = "https://example.org/catalogue/",
+                    eventSink = {},
+                    catalogue = catalogue,
+                )
+            }
+        }
+
+        try {
+            onNode(hasSetTextAction()).performTextReplacement("old")
+            waitUntil(timeoutMillis = 5_000) { oldSearchStarted.get() }
+            onNode(hasSetTextAction()).performTextReplacement("new")
+            waitUntil(timeoutMillis = 5_000) { oldSearchCancelled.get() }
+            releaseOldSearch.countDown()
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Current GIF").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText("Stale GIF").assertDoesNotExist()
+        } finally {
+            releaseOldSearch.countDown()
+        }
+    }
+
     @Test
     fun `pagination stops at a repeated cursor and keeps loaded results when switching sections`() = runComposeUiTest {
         val requests = AtomicInteger()
