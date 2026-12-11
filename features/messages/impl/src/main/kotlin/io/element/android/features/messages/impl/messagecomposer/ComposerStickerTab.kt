@@ -106,16 +106,7 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                 var searchText by rememberSaveable { mutableStateOf("") }
                 val query = searchText.trim()
                 val visiblePacks = remember(packs.data, selectedPack, query) {
-                    (selectedPack?.let(::listOf) ?: packs.data).mapNotNull { pack ->
-                        if (query.isEmpty() || pack.displayName?.contains(query, ignoreCase = true) == true) {
-                            pack
-                        } else {
-                            val matches = pack.stickers.filter {
-                                it.body.contains(query, ignoreCase = true) || it.shortcode.contains(query, ignoreCase = true)
-                            }
-                            pack.copy(stickers = matches).takeIf { matches.isNotEmpty() }
-                        }
-                    }
+                    (selectedPack?.let(::listOf) ?: packs.data).filterStickerPacks(query)
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(64.dp),
