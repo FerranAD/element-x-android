@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
@@ -92,6 +93,11 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                 val available = remember(packs.data) {
                     packs.data.asSequence().flatMap { it.stickers.asSequence() }.associateBy { it.url }
                 }
+                var previewUrl by rememberSaveable { mutableStateOf<String?>(null) }
+                previewUrl?.let(available::get)?.let { sticker ->
+                    StickerPreviewDialog(sticker, state, onDismiss = { previewUrl = null })
+                }
+                val onPreview: (PackSticker) -> Unit = { previewUrl = it.url }
                 val recentStickers = remember(available, state.recentStickerUrls) { state.recentStickerUrls.mapNotNull(available::get) }
                 val favouriteStickers = remember(available, state.favouriteStickerUrls) { state.favouriteStickerUrls.mapNotNull(available::get) }
                 var selectedRoomId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -145,7 +151,7 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(R.string.screen_room_favourite_stickers), style = ElementTheme.typography.fontBodyMdMedium)
                         }
-                        stickerItems(favouriteStickers, state)
+                        stickerItems(favouriteStickers, state, onPreview)
                     }
                     if (query.isEmpty() && selectedPack == null && recentStickers.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -156,7 +162,7 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                                 }
                             }
                         }
-                        stickerItems(recentStickers, state)
+                        stickerItems(recentStickers, state, onPreview)
                     }
                     if (visiblePacks.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -192,7 +198,7 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                                 }
                             }
                         }
-                        stickerItems(pack.stickers, state)
+                        stickerItems(pack.stickers, state, onPreview)
                     }
                 }
             }
@@ -227,17 +233,16 @@ private fun StickerPackMenu(packs: List<StickerPack>, selectedPack: StickerPack?
     }
 }
 
-private fun LazyGridScope.stickerItems(stickers: List<PackSticker>, state: MessageComposerState) {
+private fun LazyGridScope.stickerItems(stickers: List<PackSticker>, state: MessageComposerState, onPreview: (PackSticker) -> Unit) {
     items(stickers) { sticker ->
         val isFavourite = sticker.url in state.favouriteStickerUrls
-        val favouriteAction = if (isFavourite) R.string.screen_room_remove_favourite_sticker else R.string.screen_room_add_favourite_sticker
         Box(
             modifier = Modifier
                 .aspectRatio(1f)
                 .combinedClickable(
                     enabled = !state.isSendingSticker,
-                    onLongClickLabel = stringResource(favouriteAction),
-                    onLongClick = { state.eventSink(MessageComposerEvent.ToggleFavouriteSticker(sticker)) },
+                    onLongClickLabel = stringResource(R.string.screen_room_preview_sticker),
+                    onLongClick = { onPreview(sticker) },
                     onClick = { state.eventSink(MessageComposerEvent.SendSticker(sticker)) },
                 )
                 .padding(4.dp),
@@ -256,6 +261,45 @@ private fun LazyGridScope.stickerItems(stickers: List<PackSticker>, state: Messa
             }
         }
     }
+}
+
+@Composable
+private fun StickerPreviewDialog(sticker: PackSticker, state: MessageComposerState, onDismiss: () -> Unit) {
+    val favouriteAction = if (sticker.url in state.favouriteStickerUrls) {
+        R.string.screen_room_remove_favourite_sticker
+    } else {
+        R.string.screen_room_add_favourite_sticker
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(sticker.body.ifBlank { sticker.shortcode }) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                AsyncImage(
+                    model = MediaRequestData(MediaSource(sticker.url), MediaRequestData.Kind.Content),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxWidth().height(160.dp),
+                )
+                TextButton(onClick = { state.eventSink(MessageComposerEvent.ToggleFavouriteSticker(sticker)) }) {
+                    Text(stringResource(favouriteAction))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !state.isSendingSticker,
+                onClick = {
+                    onDismiss()
+                    state.eventSink(MessageComposerEvent.SendSticker(sticker))
+                },
+            ) {
+                Text(stringResource(CommonStrings.action_send))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
+        },
+    )
 }
 
 internal class ComposerStickerTabPreviewProvider : PreviewParameterProvider<MessageComposerState> {
@@ -292,4 +336,14 @@ internal fun ComposerStickerTabPreview(
     Column(modifier = Modifier.height(240.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         ComposerStickerTab(state)
     }
+}
+
+@PreviewsDayNight
+@Composable
+internal fun StickerPreviewDialogPreview() = ElementPreview {
+    StickerPreviewDialog(
+        sticker = PackSticker("wave", "A wave", "mxc://example.org/wave", info = null),
+        state = aMessageComposerState(),
+        onDismiss = {},
+    )
 }

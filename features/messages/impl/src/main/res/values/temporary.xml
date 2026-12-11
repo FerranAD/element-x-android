@@ -11,7 +11,7 @@
     <string name="screen_room_favourite_stickers">Favourite stickers</string>
     <string name="screen_room_add_favourite_sticker">Add sticker to favourites</string>
     <string name="screen_room_remove_favourite_sticker">Remove sticker from favourites</string>
-    <string name="screen_room_sticker_favourites_hint">Touch and hold a sticker to add or remove a favourite.</string>
+    <string name="screen_room_sticker_favourites_hint">Touch and hold a sticker to preview it or change its favourite status.</string>
     <string name="screen_room_all_sticker_packs">All sticker packs</string>
     <string name="screen_room_choose_encrypted_sticker_image">Choose image to send encrypted</string>
     <string name="screen_room_sticker_pack_subscribed">Subscribed on this account</string>
@@ -20,4 +20,5 @@
     <string name="screen_room_sticker_subscription_failed">Could not update the sticker pack subscription. Try again.</string>
     <string name="screen_room_search_stickers">Search stickers</string>
     <string name="screen_room_no_matching_stickers">No matching stickers</string>
+    <string name="screen_room_preview_sticker">Preview sticker</string>
 </resources>

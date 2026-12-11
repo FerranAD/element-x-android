@@ -16,7 +16,7 @@ The composer’s Stickers tab currently browses and sends existing packs in unen
 
 The picker remembers up to 24 recently sent shared stickers per account on the device. It stores media references and resolves them against the packs available in the current room. Use **Clear** in the **Recent stickers** section to clear that account’s local history.
 
-Touch and hold a sticker to add it to or remove it from **Favourite stickers**. The account stores up to 100 favourites on the device, with the newest first. Favourites appear where their source pack is available.
+Tap a sticker to send it immediately. Touch and hold it for a larger preview with controls to send it or change its favourite status. The account stores up to 100 favourites on the device, with the newest first. Favourites appear where their source pack is available.
 
 Use **Search stickers** to filter by pack name, sticker description or shortcode. Search applies to the selected pack or to all available packs when **All packs** is selected.
 
