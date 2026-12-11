@@ -16,7 +16,7 @@ Once a stable APK is published, open [Add to Obtainium](https://apps.obtainium.i
 
 To add it manually, open Obtainium’s **Add App** screen and enter `https://github.com/FerranAD/element-x-android`. Leave prereleases and drafts disabled. Filter release titles with `^Element X Enhanced [0-9]{2}\.[0-9]{2}\.[0-9]+$`, filter APKs with `^element-x-enhanced-universal\.apk$`, and set **Trim version string with RegEx** to `[0-9]{2}\.[0-9]{2}\.[0-9]+$`.
 
-Compare the signing certificate SHA-256 shown in Obtainium with the trusted fingerprint in `signing-certificate-sha256.txt` on the release page before installing. Enable background update checks in Obtainium’s settings if you want automatic alerts. [Obtainium documentation](https://wiki.obtainium.imranr.dev/app_tracking/)
+Before installing, compare the signing certificate SHA-256 shown in Obtainium with `4b600a7efb007465a71131ed7de7755218db4f3866c75f357d866751422d85ff`. The release also includes this fingerprint in `signing-certificate-sha256.txt`. Enable background update checks in Obtainium’s settings if you want automatic alerts. [Obtainium documentation](https://wiki.obtainium.imranr.dev/app_tracking/)
 
 ## Table of contents
 
