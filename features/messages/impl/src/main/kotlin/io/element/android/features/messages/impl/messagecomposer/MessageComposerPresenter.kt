@@ -299,7 +299,7 @@ class MessageComposerPresenter(
         } else {
             false
         }
-        val favouriteStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted == false) {
+        val favouriteStickerUrls = if (showEmojiPicker && roomInfo.isEncrypted != null) {
             remember { sessionPreferencesStore.favouriteStickerUrls() }.collectAsState(initial = emptyList()).value
         } else {
             emptyList()

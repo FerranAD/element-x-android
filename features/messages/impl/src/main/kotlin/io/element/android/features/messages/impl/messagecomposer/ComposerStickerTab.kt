@@ -602,10 +602,8 @@ internal fun StickerPreviewDialog(
                     contentDescription = null,
                     modifier = Modifier.fillMaxWidth().height(160.dp),
                 )
-                if (!isLocal) {
-                    TextButton(onClick = { state.eventSink(MessageComposerEvent.ToggleFavouriteSticker(sticker)) }) {
-                        Text(stringResource(favouriteAction))
-                    }
+                TextButton(onClick = { state.eventSink(MessageComposerEvent.ToggleFavouriteSticker(sticker)) }) {
+                    Text(stringResource(favouriteAction))
                 }
                 if (!isLocal && state.personalStickerPacks.isNotEmpty()) {
                     var choosingPack by rememberSaveable { mutableStateOf(false) }

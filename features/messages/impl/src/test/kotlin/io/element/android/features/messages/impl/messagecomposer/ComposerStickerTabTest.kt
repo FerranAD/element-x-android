@@ -185,7 +185,7 @@ class ComposerStickerTabTest : RobolectricTest() {
     }
 
     @Test
-    fun `saved local image in encrypted room opens the image attachment path`() = runAndroidComposeUiTest {
+    fun `saved local image in encrypted room can be favourited and opens the image attachment path`() = runAndroidComposeUiTest {
         val sticker = PackSticker("local", "My image", "local-sticker:00000000-0000-0000-0000-000000000001.png", info = null)
         val events = mutableListOf<MessageComposerEvent>()
         setSafeContent {
@@ -198,8 +198,14 @@ class ComposerStickerTabTest : RobolectricTest() {
         }
 
         onNodeWithContentDescription(sticker.body).performClick()
+        onNodeWithText("Add sticker to favourites").performClick()
         onNodeWithText("Preview as image attachment").performClick()
-        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.SendLocalSticker(sticker)) }
+        runOnIdle {
+            assertThat(events).containsExactly(
+                MessageComposerEvent.ToggleFavouriteSticker(sticker),
+                MessageComposerEvent.SendLocalSticker(sticker),
+            ).inOrder()
+        }
     }
 
     @Test

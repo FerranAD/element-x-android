@@ -9,6 +9,7 @@
 package io.element.android.libraries.preferences.impl.store
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -291,6 +292,11 @@ class DefaultSessionPreferencesStore(
         if (url.length > 1024 || url.any { it == '\n' || it == '\r' }) return
         store.edit { preferences ->
             val favourites = preferences[favouriteStickerUrls]?.lines().orEmpty()
+            if (url.localStickerFileName() != null && url !in favourites &&
+                preferences.readPersonalStickerPacks().none { pack -> pack.stickers.any { it.url == url } }
+            ) {
+                return@edit
+            }
             val updated = if (url in favourites) favourites - url else (listOf(url) + favourites).take(100)
             if (updated.isEmpty()) preferences.remove(favouriteStickerUrls) else preferences[favouriteStickerUrls] = updated.joinToString("\n")
         }
@@ -328,6 +334,7 @@ class DefaultSessionPreferencesStore(
         store.edit { preferences ->
             val key = personalPackStickersKey(id)
             removed = decodePersonalStickers(preferences[key])
+            preferences.removeLocalStickerReferences(removed.map { it.url })
             preferences.remove(key)
             preferences[personalStickerPacks] = preferences[personalStickerPacks].orEmpty().filterNot {
                 it.substringBefore('\n') == id
@@ -431,9 +438,20 @@ class DefaultSessionPreferencesStore(
             val existing = decodePersonalStickers(preferences[key])
             val stickers = existing.filterNot { it.url == url }
             removed = existing.size != stickers.size
+            if (removed) preferences.removeLocalStickerReferences(listOf(url))
             if (stickers.isEmpty()) preferences.remove(key) else preferences[key] = encodePersonalStickers(stickers)
         }
         if (removed) localStickerFile(url)?.delete()
+    }
+
+    private fun MutablePreferences.removeLocalStickerReferences(urls: List<String>) {
+        val localUrls = urls.filter { it.localStickerFileName() != null }.toSet()
+        if (localUrls.isEmpty()) return
+        for (key in listOf(recentStickerUrls, favouriteStickerUrls)) {
+            val current = this[key] ?: continue
+            val remaining = current.lines().filterNot { it in localUrls }
+            if (remaining.isEmpty()) remove(key) else this[key] = remaining.joinToString("\n")
+        }
     }
 
     private fun personalPackStickersKey(id: String) = stringPreferencesKey("personalStickers_$id")
