@@ -114,11 +114,14 @@ private fun StickerPackGrid(state: MessageComposerState, sharedPacks: List<Stick
             personalPacks.forEach { pack -> pack.stickers.forEach { put(it.url, it) } }
         }
     }
-    var previewUrl by rememberSaveable { mutableStateOf<String?>(null) }
-    previewUrl?.let(available::get)?.let { sticker ->
-        StickerPreviewDialog(sticker, state, onDismiss = { previewUrl = null })
+    var previewKey by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    previewKey?.let { key ->
+        val sticker = (sharedPacks.asSequence().flatMap { it.stickers.asSequence() } +
+            personalPacks.asSequence().flatMap { it.stickers.asSequence() })
+            .firstOrNull { it.url == key[0] && it.shortcode == key[1] && it.body == key[2] }
+        sticker?.let { StickerPreviewDialog(it, state, onDismiss = { previewKey = null }) }
     }
-    val onPreview: (PackSticker) -> Unit = { previewUrl = it.url }
+    val onPreview: (PackSticker) -> Unit = { previewKey = arrayListOf(it.url, it.shortcode, it.body) }
     val recentStickers = remember(available, state.recentStickerUrls) { state.recentStickerUrls.mapNotNull(available::get) }
     val favouriteStickers = remember(available, state.favouriteStickerUrls) { state.favouriteStickerUrls.mapNotNull(available::get) }
     var selectedRoomId by rememberSaveable { mutableStateOf<String?>(null) }

@@ -1,0 +1,51 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+@file:OptIn(ExperimentalTestApi::class)
+
+package io.element.android.features.messages.impl.messagecomposer
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.matrix.api.room.PackSticker
+import io.element.android.libraries.preferences.api.store.PersonalStickerPack
+import io.element.android.tests.testutils.robolectric.RobolectricTest
+import io.element.android.tests.testutils.setSafeContent
+import org.junit.Test
+
+class ComposerStickerTabTest : RobolectricTest() {
+    @Test
+    fun `personal packs remain browsable after shared pack failure and preview keeps the selected description`() = runAndroidComposeUiTest {
+        val firstSticker = PackSticker("wave", "A friendly wave", "mxc://example.org/wave", info = null)
+        val secondSticker = firstSticker.copy(body = "A quick goodbye")
+        val events = mutableListOf<MessageComposerEvent>()
+        setSafeContent {
+            ComposerStickerTab(
+                aMessageComposerState(eventSink = { events.add(it) }).copy(
+                    canSendPackStickers = true,
+                    stickerPacks = AsyncAction.Failure(IllegalStateException()),
+                    personalStickerPacks = listOf(
+                        PersonalStickerPack("first", "Greetings", listOf(firstSticker)),
+                        PersonalStickerPack("second", "Farewells", listOf(secondSticker)),
+                    ),
+                ),
+            )
+        }
+
+        onNodeWithText("Greetings (on this device)").assertIsDisplayed()
+        onNodeWithContentDescription(firstSticker.body).performSemanticsAction(SemanticsActions.OnLongClick)
+        onNodeWithText(firstSticker.body).assertIsDisplayed()
+        onNodeWithText("Send").performClick()
+
+        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.SendSticker(firstSticker)) }
+    }
+}
