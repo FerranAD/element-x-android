@@ -3,4 +3,7 @@ plugins {
 }
 
 configurations.maybeCreate("default")
-artifacts.add("default", file("matrix-rust-sdk.aar"))
+val localRustSdk = rootDir.resolve(
+    providers.gradleProperty("localMatrixSdkAar").getOrElse("libraries/rustsdk/matrix-rust-sdk.aar")
+)
+artifacts.add("default", localRustSdk)

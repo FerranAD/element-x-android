@@ -17,9 +17,11 @@ plugins {
 
 val usePatchedReleaseSdk = providers.gradleProperty("usePatchedFavouriteOrderForRelease").orNull == "true"
 val usePatchedDebugSdk = usePatchedReleaseSdk || providers.gradleProperty("usePatchedFavouriteOrder").orNull == "true"
-val localRustSdk = rootDir.resolve("libraries/rustsdk/matrix-rust-sdk.aar")
+val localRustSdk = rootDir.resolve(
+    providers.gradleProperty("localMatrixSdkAar").getOrElse("libraries/rustsdk/matrix-rust-sdk.aar")
+)
 check(!usePatchedDebugSdk || localRustSdk.isFile) {
-    "Patched favourite order requires the Matrix SDK at libraries/rustsdk/matrix-rust-sdk.aar"
+    "The patched Matrix SDK is missing at $localRustSdk"
 }
 
 android {

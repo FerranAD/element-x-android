@@ -35,3 +35,5 @@ On NixOS, provision the Android tools with `androidenv.composeAndroidPackages` u
 For a release build, use the four-ABI AAR and pass `-PusePatchedFavouriteOrderForRelease=true`. Gradle checks the archive before compiling the release variant. This option also enables the patched binding for debug tests.
 
 For an emulator-only SDK build on a low-memory VM, omit `-r` from `build-rust-for-target.sh` and set `CARGO_PROFILE_RELDEV_OPT_LEVEL=1 CARGO_PROFILE_RELDEV_DEBUG=0 CARGO_BUILD_JOBS=2`. This avoids the full link-time optimisation used by the upstream release profile. Use the normal release profile for distribution archives.
+
+To test a separate development AAR, set `-PlocalMatrixSdkAar=/absolute/path/to/sdk.aar` when running Gradle. Combine this with `-PusePatchedFavouriteOrder=true` to compile the fork binding extensions in debug builds. An emulator-only AAR should be used with the matching ABI APK.
