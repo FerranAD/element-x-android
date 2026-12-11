@@ -409,17 +409,28 @@ class MessageComposerPresenter(
                     }
                     }
                 }
-                is MessageComposerEvent.PreviewLocalSticker -> localCoroutineScope.launch {
+                is MessageComposerEvent.OpenLocalStickerDraft -> localCoroutineScope.launch {
+                    val reference = (event as? MessageComposerEvent.EditSavedLocalSticker)?.reference
                     var staged: PrivateStickerImageValidator.StagedImage? = null
                     try {
                         runCatchingExceptions {
                             withContext(dispatchers.io) {
-                                privateStickerImageValidator.stage(event.uri).also { staged = it }
+                                val uri = when (event) {
+                                    is MessageComposerEvent.PreviewLocalSticker -> event.uri
+                                    is MessageComposerEvent.EditSavedLocalSticker -> {
+                                        Uri.fromFile(checkNotNull(sessionPreferencesStore.localStickerFile(event.reference)))
+                                    }
+                                }
+                                privateStickerImageValidator.stage(uri).also { staged = it }
                             }
-                            localStickerDraft?.image?.file?.delete()
                             val image = checkNotNull(staged)
                             val editableMedia = if (image.canCrop) createLocalMedia(image.uri, image.mimeType) else null
-                            localStickerDraft = LocalStickerDraft(event.packId, image, editableMedia)
+                            if (reference != null && editableMedia == null) {
+                                snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_saved_sticker_edit_unavailable))
+                                return@runCatchingExceptions
+                            }
+                            localStickerDraft?.image?.file?.delete()
+                            localStickerDraft = LocalStickerDraft(event.packId, image, editableMedia, replacingReference = reference)
                             staged = null
                         }.onFailure {
                             snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_private_sticker_image_invalid))
@@ -447,6 +458,7 @@ class MessageComposerPresenter(
                                             ),
                                             editableMedia = edited.localMedia,
                                             applyingCrop = false,
+                                            hasImageEdits = true,
                                         )
                                         draft.image.file.delete()
                                     } else {
@@ -461,14 +473,19 @@ class MessageComposerPresenter(
                     }
                 }
                 is MessageComposerEvent.SaveLocalSticker -> {
-                    val draft = localStickerDraft?.takeUnless { it.applyingCrop }
+                    val draft = localStickerDraft?.takeIf { !it.applyingCrop && (it.replacingReference == null || it.hasImageEdits) }
                     if (draft != null) localStickerDraft = null
                     if (draft != null) {
                         localCoroutineScope.launch {
                             try {
                                 runCatchingExceptions {
                                     withContext(dispatchers.io) {
-                                        sessionPreferencesStore.saveLocalSticker(draft.packId, draft.image.file, draft.image.mimeType, event.description)
+                                        val reference = draft.replacingReference
+                                        if (reference == null) {
+                                            sessionPreferencesStore.saveLocalSticker(draft.packId, draft.image.file, draft.image.mimeType, event.description)
+                                        } else {
+                                            sessionPreferencesStore.replaceLocalStickerImage(draft.packId, reference, draft.image.file, draft.image.mimeType)
+                                        }
                                     }
                                 }.onFailure {
                                     snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_personal_pack_edit_failed))

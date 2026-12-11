@@ -51,6 +51,8 @@
     <string name="screen_room_remove_published_sticker_pack_description">This clears the current room pack. Earlier messages and the personal pack on your device are kept.</string>
     <string name="screen_room_remove_published_sticker_pack_success">Room sticker pack removed</string>
     <string name="screen_room_remove_published_sticker_pack_failed">Couldn’t remove the room sticker pack</string>
+    <string name="screen_room_saved_sticker_edit_unavailable">Only still PNG and JPEG images can be edited.</string>
+    <string name="screen_room_edit_saved_sticker_image">Edit sticker image</string>
     <string name="screen_room_local_sticker_crop">Crop or rotate</string>
     <string name="screen_room_local_sticker_crop_failed">Couldn’t apply the image edits</string>
     <string name="screen_room_resize_local_sticker">Resize to %1$d px</string>

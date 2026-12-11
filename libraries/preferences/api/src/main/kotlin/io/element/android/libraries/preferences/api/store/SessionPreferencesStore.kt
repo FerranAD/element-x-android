@@ -123,6 +123,10 @@ interface SessionPreferencesStore {
         error("Local sticker storage unavailable")
     }
 
+    suspend fun replaceLocalStickerImage(id: String, reference: String, image: File, mimeType: String) {
+        error("Local sticker storage unavailable")
+    }
+
     suspend fun addPersonalPackSticker(id: String, sticker: PackSticker)
     suspend fun editPersonalPackSticker(id: String, url: String, description: String, associatedEmoji: String)
     suspend fun movePersonalPackSticker(id: String, url: String, earlier: Boolean)

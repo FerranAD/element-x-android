@@ -66,4 +66,6 @@ data class LocalStickerDraft(
     val image: PrivateStickerImageValidator.StagedImage,
     val editableMedia: LocalMedia? = null,
     val applyingCrop: Boolean = false,
+    val replacingReference: String? = null,
+    val hasImageEdits: Boolean = false,
 )

@@ -120,6 +120,9 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
             canPreviewStickers = state.canSendPackStickers,
             onPreviewSticker = { previewUrl = it.url },
             onChooseImage = { chooseImage.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/gif")) },
+            onEditStickerImage = { target, sticker ->
+                state.eventSink(MessageComposerEvent.EditSavedLocalSticker(target.id, sticker.url))
+            },
             onEditSticker = { target, sticker, description, associatedEmoji ->
                 state.eventSink(MessageComposerEvent.EditPersonalPackSticker(target.id, sticker.url, description, associatedEmoji))
             },
@@ -187,6 +190,7 @@ private fun PersonalStickerPackEditor(
     canPreviewStickers: Boolean = false,
     onChooseImage: () -> Unit = {},
     onPreviewSticker: (PackSticker) -> Unit = {},
+    onEditStickerImage: (PersonalStickerPack, PackSticker) -> Unit = { _, _ -> },
     onEditSticker: (PersonalStickerPack, PackSticker, String, String) -> Unit = { _, _, _, _ -> },
     onMoveSticker: (PersonalStickerPack, PackSticker, Boolean) -> Unit = { _, _, _ -> },
     onRemoveSticker: (PersonalStickerPack, PackSticker) -> Unit = { _, _ -> },
@@ -259,6 +263,14 @@ private fun PersonalStickerPackEditor(
                                         onClick = { onPreviewSticker(sticker) },
                                         modifier = Modifier.weight(1f),
                                     ) { Text(sticker.body.ifBlank { sticker.shortcode }) }
+                                    if (sticker.url.localStickerFileName()?.substringAfterLast('.') in listOf("png", "jpg")) {
+                                        IconButton(onClick = { onEditStickerImage(existingPack, sticker) }) {
+                                            Icon(
+                                                imageVector = CompoundIcons.Image(),
+                                                contentDescription = stringResource(R.string.screen_room_edit_saved_sticker_image),
+                                            )
+                                        }
+                                    }
                                     IconButton(onClick = {
                                         description = sticker.body
                                     associatedEmoji = sticker.associatedEmoji.orEmpty()
@@ -353,6 +365,7 @@ private fun LocalStickerSaveDialog(
     var description by rememberSaveable(draft.packId) { mutableStateOf("") }
     val defaultDescription = stringResource(R.string.screen_room_local_sticker_unnamed)
     val media = draft.editableMedia
+    val isReplacing = draft.replacingReference != null
     if (cropping && media != null) {
         Dialog(onDismissRequest = { cropping = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             AttachmentImageEditorView(
@@ -373,7 +386,9 @@ private fun LocalStickerSaveDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.screen_room_add_local_sticker)) },
+        title = {
+            Text(stringResource(if (isReplacing) R.string.screen_room_edit_saved_sticker_image else R.string.screen_room_add_local_sticker))
+        },
         text = {
             Column {
                 AsyncImage(
@@ -399,17 +414,19 @@ private fun LocalStickerSaveDialog(
                         }
                     }
                 }
-                TextField(
-                    value = description,
-                    onValueChange = { description = it.take(1024) },
-                    label = stringResource(CommonStrings.common_description),
-                    singleLine = true,
-                )
+                if (!isReplacing) {
+                    TextField(
+                        value = description,
+                        onValueChange = { description = it.take(1024) },
+                        label = stringResource(CommonStrings.common_description),
+                        singleLine = true,
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = !draft.applyingCrop && description.trim().none(Char::isISOControl),
+                enabled = !draft.applyingCrop && if (isReplacing) draft.hasImageEdits else description.trim().none(Char::isISOControl),
                 onClick = { onSave(description.ifBlank { defaultDescription }) },
             ) { Text(stringResource(CommonStrings.action_save)) }
         },
@@ -466,6 +483,21 @@ private fun StickerDetailsDialog(
 internal fun LocalStickerSaveDialogPreview() = ElementPreview {
     LocalStickerSaveDialog(
         draft = LocalStickerDraft("pack", PrivateStickerImageValidator.StagedImage(File("preview.png"), Uri.EMPTY, "image/png")),
+        onSave = {},
+        onDismiss = {},
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun SavedStickerImageDialogPreview() = ElementPreview {
+    LocalStickerSaveDialog(
+        draft = LocalStickerDraft(
+            packId = "pack",
+            image = PrivateStickerImageValidator.StagedImage(File("preview.png"), Uri.EMPTY, "image/png"),
+            replacingReference = "local-sticker:00000000-0000-0000-0000-000000000001.png",
+            hasImageEdits = true,
+        ),
         onSave = {},
         onDismiss = {},
     )

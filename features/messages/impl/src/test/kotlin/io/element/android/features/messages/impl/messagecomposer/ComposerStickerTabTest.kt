@@ -75,6 +75,24 @@ class ComposerStickerTabTest : RobolectricTest() {
     }
 
     @Test
+    fun `editing a saved image opens a draft for the selected local sticker`() = runAndroidComposeUiTest {
+        val sticker = PackSticker("local", "My image", "local-sticker:00000000-0000-0000-0000-000000000001.png", info = null)
+        val pack = PersonalStickerPack("pack", "My stickers", listOf(sticker))
+        val events = mutableListOf<MessageComposerEvent>()
+        setSafeContent {
+            PersonalStickerPackControls(
+                aMessageComposerState(eventSink = { events.add(it) }).copy(personalStickerPacks = listOf(pack)),
+            )
+        }
+
+        onNodeWithText("Personal sticker packs").performClick()
+        onNodeWithText(pack.name).performClick()
+        onNodeWithContentDescription("Edit sticker image").performClick()
+
+        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.EditSavedLocalSticker(pack.id, sticker.url)) }
+    }
+
+    @Test
     fun `saved local image in encrypted room opens the image attachment path`() = runAndroidComposeUiTest {
         val sticker = PackSticker("local", "My image", "local-sticker:00000000-0000-0000-0000-000000000001.png", info = null)
         val events = mutableListOf<MessageComposerEvent>()

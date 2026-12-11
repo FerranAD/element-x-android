@@ -88,8 +88,26 @@ class DefaultSessionPreferencesStoreTest {
             assertThat(localFile.readBytes()).isEqualTo(source.readBytes())
             assertThat(other.localStickerFile(localSticker.url)?.exists()).isFalse()
             assertThat(reopened.localStickerFile("local-sticker:../secret.png")).isNull()
-            reopened.removePersonalPackSticker(localPack.id, localSticker.url)
+            reopened.editPersonalPackSticker(localPack.id, localSticker.url, "Local sticker description", "👋")
+            reopened.addPersonalPackSticker(localPack.id, packSticker)
+            reopened.toggleFavouriteSticker(localSticker.url)
+            reopened.recordRecentSticker(localSticker.url)
+            val editedImage = temporaryFolder.newFile().apply { writeText("edited test image bytes") }
+            reopened.replaceLocalStickerImage(localPack.id, localSticker.url, editedImage, "image/png")
+            val updatedStickers = reopened.personalStickerPacks().first().first { it.id == localPack.id }.stickers
+            val updatedSticker = updatedStickers.first()
+            assertThat(updatedSticker.url).isNotEqualTo(localSticker.url)
+            assertThat(reopened.favouriteStickerUrls().first()).containsExactly(updatedSticker.url, sticker).inOrder()
+            assertThat(reopened.recentStickerUrls().first()).containsExactly(updatedSticker.url, sticker).inOrder()
+            assertThat(updatedStickers).containsExactly(
+                localSticker.copy(url = updatedSticker.url, body = "Local sticker description", associatedEmoji = "👋"),
+                packSticker,
+            ).inOrder()
             assertThat(localFile.exists()).isFalse()
+            val updatedFile = checkNotNull(reopened.localStickerFile(updatedSticker.url))
+            assertThat(updatedFile.readBytes()).isEqualTo(editedImage.readBytes())
+            reopened.removePersonalPackSticker(localPack.id, updatedSticker.url)
+            assertThat(updatedFile.exists()).isFalse()
             reopened.deletePersonalStickerPack(localPack.id)
             val pack = reopened.personalStickerPacks().first().single()
             assertThat(pack.name).isEqualTo("Renamed pack")

@@ -215,6 +215,16 @@ class DefaultSessionPreferencesStore(
     override fun localStickerFile(reference: String): File? = reference.localStickerFileName()?.let { File(localStickerDirectory, it) }
 
     override suspend fun saveLocalSticker(id: String, image: File, mimeType: String, description: String) {
+        val body = description.trim()
+        require(body.length in 1..1024 && body.none(Char::isISOControl))
+        writeLocalSticker(id, image, mimeType, body)
+    }
+
+    override suspend fun replaceLocalStickerImage(id: String, reference: String, image: File, mimeType: String) {
+        writeLocalSticker(id, image, mimeType, description = null, replacing = checkNotNull(localStickerFile(reference)))
+    }
+
+    private suspend fun writeLocalSticker(id: String, image: File, mimeType: String, description: String?, replacing: File? = null) {
         val extension = when (mimeType) {
             "image/png" -> "png"
             "image/jpeg" -> "jpg"
@@ -222,8 +232,6 @@ class DefaultSessionPreferencesStore(
             "image/gif" -> "gif"
             else -> error("Unsupported sticker image type")
         }
-        val body = description.trim()
-        require(body.length in 1..1024 && body.none(Char::isISOControl))
         require(image.length() in 1..8 * 1024 * 1024)
         val uuid = UUID.randomUUID().toString()
         val reference = "local-sticker:$uuid.$extension"
@@ -231,21 +239,38 @@ class DefaultSessionPreferencesStore(
         store.edit { preferences ->
             val packs = preferences.readPersonalStickerPacks()
             val pack = packs.firstOrNull { it.id == id } ?: error("Pack missing")
-            check(pack.stickers.size < 100)
+            val replacedIndex = if (replacing != null) {
+                pack.stickers.indexOfFirst { localStickerFile(it.url) == replacing }.also { check(it >= 0) }
+            } else {
+                check(pack.stickers.size < 100)
+                -1
+            }
             val active = packs.flatMap { it.stickers }.mapNotNull { it.url.localStickerFileName() }.toSet()
             localStickerDirectory.mkdirs()
             localStickerDirectory.listFiles()?.filter { it.name !in active }?.forEach { it.delete() }
             val used = active.sumOf { File(localStickerDirectory, it).length() }
-            check(used + image.length() <= 64L * 1024 * 1024)
+            check(used - (replacing?.length() ?: 0L) + image.length() <= 64L * 1024 * 1024)
             try {
                 image.copyTo(target)
             } catch (e: Exception) {
                 target.delete()
                 throw e
             }
-            val sticker = PackSticker(uuid, body, reference, null)
-            preferences[personalPackStickersKey(id)] = encodePersonalStickers(pack.stickers + sticker)
+            val stickers = pack.stickers.toMutableList()
+            if (replacedIndex >= 0) {
+                val sticker = stickers[replacedIndex]
+                stickers[replacedIndex] = sticker.copy(url = reference)
+                for (key in listOf(recentStickerUrls, favouriteStickerUrls)) {
+                    preferences[key]?.let { urls ->
+                        preferences[key] = urls.lineSequence().joinToString("\n") { if (it == sticker.url) reference else it }
+                    }
+                }
+            } else {
+                stickers.add(PackSticker(uuid, checkNotNull(description), reference, null))
+            }
+            preferences[personalPackStickersKey(id)] = encodePersonalStickers(stickers)
         }
+        replacing?.delete()
     }
 
     override suspend fun addPersonalPackSticker(id: String, sticker: PackSticker) {
