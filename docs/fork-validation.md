@@ -60,3 +60,5 @@ The updated AAR verifier passed a two-ABI fixture containing the new ARM64 libra
 The release APK verifier passed with Android Build Tools 36.0.0 after the signer-line parser fix in `4aa0a35eb8`. A local universal release APK signed with a disposable test key passed the pinned fingerprint, package, version, native-library and ZIP alignment checks. The same APK was rejected when checked against a different fingerprint. Production signing and publication still require a hosted run.
 
 The local x86_64 SDK release build passed native verification. Its ELF64 shared library has three load segments aligned to 16 KiB and exposes both UniFFI sticker subscription symbols. Its SHA-256 is `f46d0906971cc63b8056fa7f50e6ab6535e7bcbde5a19b82826cf5ab12507ad4`.
+
+The ARMv7 and x86 native artifacts from [hosted rehearsal 48828523983](https://github.com/FerranAD/element-x-android/actions/runs/48828523983) passed independent ELF checks after download. Both are 32-bit shared libraries for their expected architectures and export the UniFFI sticker subscription method and checksum.
