@@ -76,6 +76,9 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
                 closeEditor()
                 state.eventSink(MessageComposerEvent.SendSticker(it))
             },
+            onDescribeSticker = { target, sticker, description ->
+                state.eventSink(MessageComposerEvent.DescribePersonalPackSticker(target.id, sticker.url, description))
+            },
             onMoveSticker = { target, sticker, earlier ->
                 state.eventSink(MessageComposerEvent.MovePersonalPackSticker(target.id, sticker.url, earlier))
             },
@@ -135,9 +138,25 @@ private fun PersonalStickerPackEditor(
     onExport: () -> Unit = {},
     canSendStickers: Boolean = false,
     onSendSticker: (PackSticker) -> Unit = {},
+    onDescribeSticker: (PersonalStickerPack, PackSticker, String) -> Unit = { _, _, _ -> },
     onMoveSticker: (PersonalStickerPack, PackSticker, Boolean) -> Unit = { _, _, _ -> },
     onRemoveSticker: (PersonalStickerPack, PackSticker) -> Unit = { _, _ -> },
 ) {
+    var describingUrl by rememberSaveable(existingPack?.id) { mutableStateOf<String?>(null) }
+    var description by rememberSaveable(existingPack?.id) { mutableStateOf("") }
+    val stickerToDescribe = existingPack?.stickers?.find { it.url == describingUrl }
+    if (existingPack != null && stickerToDescribe != null) {
+        StickerDescriptionDialog(
+            description = description,
+            onDescriptionChange = { description = it.take(1024) },
+            onSave = {
+                onDescribeSticker(existingPack, stickerToDescribe, description)
+                describingUrl = null
+            },
+            onDismiss = { describingUrl = null },
+        )
+        return
+    }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     if (confirmingDelete && existingPack != null) {
         AlertDialog(
@@ -166,32 +185,45 @@ private fun PersonalStickerPackEditor(
                 if (existingPack != null) {
                     LazyColumn(modifier = Modifier.heightIn(max = 160.dp)) {
                         itemsIndexed(existingPack.stickers, key = { _, sticker -> sticker.url }) { index, sticker ->
-                            Row {
-                                TextButton(
-                                    enabled = canSendStickers,
-                                    onClick = { onSendSticker(sticker) },
-                                    modifier = Modifier.weight(1f),
-                                ) { Text(sticker.body.ifBlank { sticker.shortcode }) }
-                                IconButton(
-                                    enabled = index > 0,
-                                    onClick = { onMoveSticker(existingPack, sticker, true) },
-                                ) {
-                                    Icon(
-                                        imageVector = CompoundIcons.ChevronUp(),
-                                        contentDescription = stringResource(R.string.a11y_move_sticker_up, sticker.body.ifBlank { sticker.shortcode }),
-                                    )
+                            Column {
+                                Row {
+                                    TextButton(
+                                        enabled = canSendStickers,
+                                        onClick = { onSendSticker(sticker) },
+                                        modifier = Modifier.weight(1f),
+                                    ) { Text(sticker.body.ifBlank { sticker.shortcode }) }
+                                    IconButton(onClick = {
+                                        description = sticker.body
+                                        describingUrl = sticker.url
+                                    }) {
+                                        Icon(
+                                            imageVector = CompoundIcons.Edit(),
+                                            contentDescription = stringResource(R.string.screen_room_edit_sticker_description),
+                                        )
+                                    }
                                 }
-                                IconButton(
-                                    enabled = index < existingPack.stickers.lastIndex,
-                                    onClick = { onMoveSticker(existingPack, sticker, false) },
-                                ) {
-                                    Icon(
-                                        imageVector = CompoundIcons.ChevronDown(),
-                                        contentDescription = stringResource(R.string.a11y_move_sticker_down, sticker.body.ifBlank { sticker.shortcode }),
-                                    )
-                                }
-                                TextButton(onClick = { onRemoveSticker(existingPack, sticker) }) {
-                                    Text(stringResource(CommonStrings.action_remove))
+                                Row {
+                                    IconButton(
+                                        enabled = index > 0,
+                                        onClick = { onMoveSticker(existingPack, sticker, true) },
+                                    ) {
+                                        Icon(
+                                            imageVector = CompoundIcons.ChevronUp(),
+                                            contentDescription = stringResource(R.string.a11y_move_sticker_up, sticker.body.ifBlank { sticker.shortcode }),
+                                        )
+                                    }
+                                    IconButton(
+                                        enabled = index < existingPack.stickers.lastIndex,
+                                        onClick = { onMoveSticker(existingPack, sticker, false) },
+                                    ) {
+                                        Icon(
+                                            imageVector = CompoundIcons.ChevronDown(),
+                                            contentDescription = stringResource(R.string.a11y_move_sticker_down, sticker.body.ifBlank { sticker.shortcode }),
+                                        )
+                                    }
+                                    TextButton(onClick = { onRemoveSticker(existingPack, sticker) }) {
+                                        Text(stringResource(CommonStrings.action_remove))
+                                    }
                                 }
                             }
                         }
@@ -211,6 +243,41 @@ private fun PersonalStickerPackEditor(
             TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
         },
     )
+}
+
+@Composable
+private fun StickerDescriptionDialog(
+    description: String,
+    onDescriptionChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.screen_room_edit_sticker_description)) },
+        text = {
+            TextField(
+                value = description,
+                onValueChange = onDescriptionChange,
+                label = stringResource(CommonStrings.common_description),
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = description.trim().none(Char::isISOControl), onClick = onSave) {
+                Text(stringResource(CommonStrings.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
+        },
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun StickerDescriptionDialogPreview() = ElementPreview {
+    StickerDescriptionDialog("A friendly wave", {}, {}, {})
 }
 
 @PreviewsDayNight

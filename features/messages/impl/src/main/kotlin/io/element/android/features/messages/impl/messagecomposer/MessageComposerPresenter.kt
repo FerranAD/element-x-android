@@ -441,6 +441,7 @@ class MessageComposerPresenter(
                 is MessageComposerEvent.RenamePersonalStickerPack,
                 is MessageComposerEvent.DeletePersonalStickerPack,
                 is MessageComposerEvent.AddPersonalPackSticker,
+                is MessageComposerEvent.DescribePersonalPackSticker,
                 is MessageComposerEvent.MovePersonalPackSticker,
                 is MessageComposerEvent.RemovePersonalPackSticker -> localCoroutineScope.launch {
                     runCatchingExceptions {
@@ -452,6 +453,9 @@ class MessageComposerPresenter(
                                 if (room.info().isEncrypted == false) {
                                     sessionPreferencesStore.addPersonalPackSticker(event.packId, event.sticker)
                                 }
+                            }
+                            is MessageComposerEvent.DescribePersonalPackSticker -> {
+                                sessionPreferencesStore.describePersonalPackSticker(event.packId, event.url, event.description)
                             }
                             is MessageComposerEvent.MovePersonalPackSticker -> {
                                 sessionPreferencesStore.movePersonalPackSticker(event.packId, event.url, event.earlier)
@@ -506,7 +510,7 @@ class MessageComposerPresenter(
                         localCoroutineScope.launch {
                             try {
                                 timelineController.invokeOnCurrentTimeline {
-                                    sendSticker(event.sticker.body, event.sticker.url, event.sticker.info)
+                                    sendSticker(event.sticker.body.ifBlank { event.sticker.shortcode }, event.sticker.url, event.sticker.info)
                                         .onSuccess {
                                             showEmojiPicker = false
                                             runCatchingExceptions { sessionPreferencesStore.recordRecentSticker(event.sticker.url) }

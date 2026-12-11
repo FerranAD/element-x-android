@@ -217,6 +217,14 @@ class DefaultSessionPreferencesStore(
         }
     }
 
+    override suspend fun describePersonalPackSticker(id: String, url: String, description: String) {
+        store.edit { preferences ->
+            val pack = preferences.readPersonalStickerPacks().firstOrNull { it.id == id } ?: return@edit
+            val updated = pack.describeSticker(url, description)
+            if (updated != pack) preferences[personalPackStickersKey(id)] = encodePersonalStickers(updated.stickers)
+        }
+    }
+
     override suspend fun movePersonalPackSticker(id: String, url: String, earlier: Boolean) {
         store.edit { preferences ->
             val pack = preferences.readPersonalStickerPacks().firstOrNull { it.id == id } ?: return@edit
