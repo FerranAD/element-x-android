@@ -135,6 +135,12 @@ internal fun ComposerStickerTab(state: MessageComposerState) {
                                     text = pack.displayName ?: stringResource(R.string.screen_room_sticker_pack_unnamed),
                                     style = ElementTheme.typography.fontBodyMdMedium,
                                 )
+                                if (pack.isSubscribed) {
+                                    Text(
+                                        text = stringResource(R.string.screen_room_sticker_pack_subscribed),
+                                        style = ElementTheme.typography.fontBodySmRegular,
+                                    )
+                                }
                                 pack.attribution?.let { Text(it, style = ElementTheme.typography.fontBodySmRegular) }
                             }
                         }

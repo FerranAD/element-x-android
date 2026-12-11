@@ -17,6 +17,7 @@ data class StickerPack(
     val displayName: String?,
     val attribution: String?,
     val stickers: List<PackSticker>,
+    val isSubscribed: Boolean = false,
 )
 
 data class PackSticker(

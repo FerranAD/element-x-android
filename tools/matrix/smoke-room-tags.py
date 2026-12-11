@@ -166,6 +166,13 @@ trusted_key_servers: []
             sticker_room_path = f'/v3/rooms/{quote_segment(sticker_room)}'
             state_path, pack, sticker, image = seed_sticker_pack(sticker_room_path, writer)
             assert request('GET', state_path, token=reader) == pack
+            subscriptions_path = f'/v3/user/{quote_segment(user)}/account_data/m.image_pack.rooms'
+            subscribed = {'rooms': {sticker_room: {'smoke': {}}}}
+            request('PUT', subscriptions_path, subscribed, writer)
+            assert request('GET', subscriptions_path, token=reader) == subscribed
+            request('PUT', subscriptions_path, {'rooms': {}}, writer)
+            assert request('GET', subscriptions_path, token=reader) == {'rooms': {}}
+            print('The second device read the image pack subscription and its removal.')
             server, media_id = sticker['url'].removeprefix('mxc://').split('/', 1)
             download = Request(
                 f'{base}/v1/media/download/{quote_segment(server)}/{quote_segment(media_id)}',

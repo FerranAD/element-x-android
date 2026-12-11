@@ -124,6 +124,7 @@ class JoinedRustRoom(
                     stateKey = pack.stateKey,
                     displayName = pack.displayName,
                     attribution = pack.attribution,
+                    isSubscribed = pack.isEnabledGlobally,
                     stickers = pack.images.map { image ->
                         PackSticker(image.shortcode, image.body, image.url, image.info?.map())
                     },
