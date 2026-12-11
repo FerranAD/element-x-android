@@ -42,6 +42,7 @@ class PrivateStickerImageValidator(@ApplicationContext private val context: Cont
         while (size < bytes.size) {
             val read = input.read(bytes, size, bytes.size - size)
             if (read < 0) break
+            check(read > 0) { "Image stream did not advance" }
             size += read
         }
         require(size in 1..MAX_BYTES)
