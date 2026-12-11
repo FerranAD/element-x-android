@@ -83,4 +83,9 @@
     <string name="screen_room_gif_catalogue_settings_failed">Couldn’t save GIF catalogue settings. Try again.</string>
     <string name="screen_room_pause_gif_thumbnails">Pause GIF thumbnails</string>
     <string name="screen_room_play_gif_thumbnails">Play GIF thumbnails</string>
+    <string name="screen_room_show_all_gifs">Show catalogue</string>
+    <string name="screen_room_show_favourite_gifs">Favourite GIFs</string>
+    <string name="screen_room_no_favourite_gifs">No favourite GIFs yet</string>
+    <string name="screen_room_favourite_gif">Favourite</string>
+    <string name="screen_room_unfavourite_gif">Unfavourite</string>
 </resources>

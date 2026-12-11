@@ -63,6 +63,7 @@ class ComposerStickerTabTest : RobolectricTest() {
     fun `online GIF browsing contacts the selected catalogue only after consent`() = runAndroidComposeUiTest {
         val requests = AtomicInteger()
         val autoplayChanges = mutableListOf<Boolean>()
+        val favourites = mutableStateOf(emptyMap<String, String>())
         val catalogue = RemoteGifCatalogue(
             OkHttpClient.Builder().addInterceptor { chain ->
                 requests.incrementAndGet()
@@ -80,10 +81,14 @@ class ComposerStickerTabTest : RobolectricTest() {
         setSafeContent {
             ComposerGifTab(
                 enabledEndpoint = endpoint.value,
+                favourites = favourites.value,
                 eventSink = { event ->
                     if (event is MessageComposerEvent.ConfigureGifCatalogue) {
                         changes.add(event.endpoint)
                         endpoint.value = event.endpoint
+                    }
+                    if (event is MessageComposerEvent.ToggleFavouriteCatalogueGif) {
+                        favourites.value = favourites.value + (event.id to event.title)
                     }
                     if (event is MessageComposerEvent.SetGifThumbnailAutoplay) {
                         autoplayChanges.add(event.enabled)
@@ -102,6 +107,11 @@ class ComposerStickerTabTest : RobolectricTest() {
         onNode(enable and hasAnyAncestor(isDialog())).performClick()
         waitUntil(timeoutMillis = 5_000) { requests.get() > 0 }
         onNodeWithText("Play GIF thumbnails").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Favourite")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Favourite").performClick()
+        onNodeWithText("Favourite GIFs").performClick()
+        onNodeWithText("A waving cat").assertIsDisplayed()
+        onNodeWithText("Unfavourite").assertIsDisplayed()
         onNodeWithText("Disable online GIFs").performClick()
         runOnIdle {
             assertThat(requests.get()).isEqualTo(1)

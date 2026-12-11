@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -278,6 +279,13 @@ class MessageComposerPresenter(
         } else {
             null
         }
+        val favouriteCatalogueGifs = if (gifCatalogueEndpoint != null) {
+            key(gifCatalogueEndpoint) {
+                remember { sessionPreferencesStore.favouriteCatalogueGifs(gifCatalogueEndpoint) }.collectAsState(initial = emptyMap()).value
+            }
+        } else {
+            emptyMap()
+        }
         val gifThumbnailAutoplay = if (gifCatalogueEndpoint != null) {
             remember { sessionPreferencesStore.gifThumbnailAutoplay() }.collectAsState(initial = false).value
         } else {
@@ -400,6 +408,17 @@ class MessageComposerPresenter(
                         localCoroutineScope.launch {
                             runCatchingExceptions {
                                 sessionPreferencesStore.setGifThumbnailAutoplay(event.enabled)
+                            }.onFailure {
+                                snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_gif_catalogue_settings_failed))
+                            }
+                        }
+                    }
+                }
+                is MessageComposerEvent.ToggleFavouriteCatalogueGif -> {
+                    if (showEmojiPicker && gifCatalogueEndpoint == event.endpoint) {
+                        localCoroutineScope.launch {
+                            runCatchingExceptions {
+                                sessionPreferencesStore.toggleFavouriteCatalogueGif(event.endpoint, event.id, event.title)
                             }.onFailure {
                                 snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_gif_catalogue_settings_failed))
                             }
@@ -928,6 +947,7 @@ class MessageComposerPresenter(
             canChangeStickerPackSubscriptions = room.canChangeStickerPackSubscriptions,
             isChangingStickerPackSubscription = isChangingStickerPackSubscription,
             gifCatalogueEndpoint = gifCatalogueEndpoint,
+            favouriteCatalogueGifs = favouriteCatalogueGifs,
             gifThumbnailAutoplay = gifThumbnailAutoplay,
             favouriteStickerUrls = favouriteStickerUrls,
             recentStickerUrls = recentStickerUrls,

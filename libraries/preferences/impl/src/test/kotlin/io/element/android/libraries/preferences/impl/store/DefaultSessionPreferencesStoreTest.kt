@@ -44,6 +44,7 @@ class DefaultSessionPreferencesStoreTest {
             store.setGifCatalogueEndpoint(endpoint)
             assertThat(store.gifThumbnailAutoplay().first()).isTrue()
             store.setGifThumbnailAutoplay(false)
+            store.toggleFavouriteCatalogueGif(endpoint, "cat", "A cat")
         } finally {
             firstJob.cancelAndJoin()
         }
@@ -57,6 +58,16 @@ class DefaultSessionPreferencesStoreTest {
             assertThat(other.gifCatalogueEndpoint().first()).isNull()
             assertThat(reopened.gifThumbnailAutoplay().first()).isFalse()
             assertThat(other.gifThumbnailAutoplay().first()).isTrue()
+            assertThat(reopened.favouriteCatalogueGifs(endpoint).first()).containsExactly("cat", "A cat")
+            assertThat(other.favouriteCatalogueGifs(endpoint).first()).isEmpty()
+            assertThat(reopened.favouriteCatalogueGifs("https://elsewhere.example.org").first()).isEmpty()
+            reopened.toggleFavouriteCatalogueGif(endpoint, "cat", "A cat")
+            assertThat(reopened.favouriteCatalogueGifs(endpoint).first()).isEmpty()
+            reopened.toggleFavouriteCatalogueGif(endpoint, "dog", "A dog")
+            reopened.setGifCatalogueEndpoint(null)
+            reopened.toggleFavouriteCatalogueGif(endpoint, "stale", "Stale result")
+            reopened.setGifCatalogueEndpoint(endpoint)
+            assertThat(reopened.favouriteCatalogueGifs(endpoint).first()).isEmpty()
             reopened.setGifCatalogueEndpoint(null)
             assertThat(reopened.gifCatalogueEndpoint().first()).isNull()
         } finally {

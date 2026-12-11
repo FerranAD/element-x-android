@@ -49,6 +49,7 @@ internal fun ComposerGifTab(
     enabledEndpoint: String?,
     eventSink: (MessageComposerEvent) -> Unit,
     autoplay: Boolean = false,
+    favourites: Map<String, String> = emptyMap(),
     catalogue: RemoteGifCatalogue = remember { RemoteGifCatalogue() },
 ) {
     var configuring by rememberSaveable { mutableStateOf(false) }
@@ -73,6 +74,8 @@ internal fun ComposerGifTab(
                 endpoint = endpoint,
                 catalogue = catalogue,
                 autoplay = autoplay,
+                favourites = favourites,
+                onFavouriteClick = { gif -> eventSink(MessageComposerEvent.ToggleFavouriteCatalogueGif(endpoint.toString(), gif.id, gif.title)) },
                 onAutoplayChange = { eventSink(MessageComposerEvent.SetGifThumbnailAutoplay(it)) },
                 onPreview = { eventSink(MessageComposerEvent.PreviewRemoteGif(endpoint.toString(), it)) },
             )
@@ -126,8 +129,11 @@ private fun GifCatalogueResults(
     catalogue: RemoteGifCatalogue,
     autoplay: Boolean,
     onAutoplayChange: (Boolean) -> Unit,
+    favourites: Map<String, String>,
+    onFavouriteClick: (RemoteGif) -> Unit,
     onPreview: (ByteArray) -> Unit,
 ) {
+    var showFavourites by rememberSaveable(endpoint.toString()) { mutableStateOf(false) }
     var query by rememberSaveable(endpoint.toString()) { mutableStateOf("") }
     var items by remember(endpoint, query) { mutableStateOf(emptyList<RemoteGif>()) }
     var nextCursor by remember(endpoint, query) { mutableStateOf<String?>(null) }
@@ -138,7 +144,8 @@ private fun GifCatalogueResults(
     var selected by remember(endpoint) { mutableStateOf<RemoteGif?>(null) }
     var downloadError by remember(endpoint) { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(endpoint, query, requestedCursor, retry) {
+    LaunchedEffect(endpoint, query, requestedCursor, retry, showFavourites) {
+        if (showFavourites) return@LaunchedEffect
         loading = true
         error = null
         if (requestedCursor == null && retry == 0) delay(300)
@@ -159,13 +166,20 @@ private fun GifCatalogueResults(
         selected = null
     }
 
-    TextField(
-        value = query,
-        onValueChange = { query = it.take(100) },
-        label = stringResource(R.string.screen_room_search_gif_catalogue),
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-    )
+    if (!showFavourites) {
+        TextField(
+            value = query,
+            onValueChange = { query = it.take(100) },
+            label = stringResource(R.string.screen_room_search_gif_catalogue),
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+    }
+    val displayedItems = if (showFavourites) {
+        favourites.map { (id, title) -> items.firstOrNull { it.id == id } ?: RemoteGif(id, title) }
+    } else {
+        items
+    }
     val listState = rememberLazyListState()
     LazyColumn(state = listState) {
         item {
@@ -173,17 +187,27 @@ private fun GifCatalogueResults(
                 Text(stringResource(if (autoplay) R.string.screen_room_pause_gif_thumbnails else R.string.screen_room_play_gif_thumbnails))
             }
         }
-        items(items, key = RemoteGif::id) { gif ->
+        item {
+            TextButton(onClick = { showFavourites = !showFavourites }) {
+                Text(stringResource(if (showFavourites) R.string.screen_room_show_all_gifs else R.string.screen_room_show_favourite_gifs))
+            }
+        }
+        items(displayedItems, key = RemoteGif::id) { gif ->
             val visible by remember(listState, gif.id) {
                 derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == gif.id } }
             }
-            TextButton(onClick = { selected = gif }, enabled = selected == null) {
-                if (autoplay && gif.hasThumbnail) {
-                    Box(Modifier.size(56.dp)) {
-                        if (visible) GifResultThumbnail(catalogue, endpoint, gif)
+            Row {
+                TextButton(onClick = { selected = gif }, enabled = selected == null, modifier = Modifier.weight(1f)) {
+                    if (autoplay && gif.hasThumbnail) {
+                        Box(Modifier.size(56.dp)) {
+                            if (visible) GifResultThumbnail(catalogue, endpoint, gif)
+                        }
                     }
+                    Text(gif.title)
                 }
-                Text(gif.title)
+                TextButton(onClick = { onFavouriteClick(gif) }) {
+                    Text(stringResource(if (gif.id in favourites) R.string.screen_room_unfavourite_gif else R.string.screen_room_favourite_gif))
+                }
             }
         }
         item {
@@ -192,7 +216,9 @@ private fun GifCatalogueResults(
                 CircularProgressIndicator()
             }
             val searchError = error
-            if (searchError != null) {
+            if (showFavourites) {
+                if (displayedItems.isEmpty()) Text(stringResource(R.string.screen_room_no_favourite_gifs))
+            } else if (searchError != null) {
                 Text(stringResource(searchError))
                 TextButton(onClick = { retry++ }) { Text(stringResource(CommonStrings.action_retry)) }
             } else if (!loading) {
