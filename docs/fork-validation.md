@@ -17,6 +17,8 @@ The local F-Droid build containing the sticker composer at `e1a4a63458` passed R
 
 The F-Droid debug build at `4f39491ac1` includes local sticker favourites and recents. A fresh single-use Gradle process completed the build with JDK 21, a 4 GiB heap, one worker, and the patched SDK. The universal APK reports `com.github.ferranad.elementx.debug`, version `26.12.0` (`202612000`), and all four supported ABIs. The debug signature and 16 KiB ZIP alignment verified. The APK SHA-256 is `fbad1e9f5a4abd8bd3dcf148d7eaa44e7a9a5c24486a899d075dc651e21563aa`.
 
+The rebuilt x86_64 Matrix SDK AAR passed checks for the Kotlin subscription method, its native UniFFI checksum symbol, and the favourite-order accessor. Its SHA-256 checksum is `02dfe5871e6f27c47f7a76f6b3186d9fe36e2075f21c186c7763c34bf7fa607e`. This single-ABI artifact is for local Android validation.
+
 The preferences unit suite also passes a disk-backed sticker history test. It closes the first DataStore scope, reopens the same account, verifies its favourites and recents, and checks that a second account on a different homeserver starts with empty lists. This exercises persistence at the storage layer.
 
 A disposable signing test re-signed the earlier F-Droid release build and passed signature, certificate, application ID, version, native-library, and 16 KiB ZIP alignment checks for `26.12.0` (`202612000`). The local release verifier rejected the repository debug certificate. It also rejected the development application ID after the APK was signed with a disposable test key. The release workflow now runs the messages unit suite before signing. [Release workflow](../.github/workflows/fork-release.yml)
