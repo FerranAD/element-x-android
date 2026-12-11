@@ -37,4 +37,6 @@ The API 36 software emulator reached package service startup but did not complet
 
 GitHub returned HTTP 403 for a build-only dispatch of the fork release workflow. The current integration could read workflow metadata but lacked permission to dispatch it.
 
+The full messages suite passed 731 tests with one existing timeline test skipped. All 15 preferences tests passed. An API 36 Robolectric test opens a saved GIF from Favourites, checks that the original bytes reach the attachment preview event without an original-media request, and verifies that an uncached GIF shows a network error when the catalogue cannot serve it. This test uses a controlled cache reader and catalogue client. A separate disk-backed test checks cache persistence, account isolation, clearing, and consent revocation.
+
 Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
