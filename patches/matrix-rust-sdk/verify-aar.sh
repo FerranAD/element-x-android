@@ -62,6 +62,20 @@ for abi in "$@"; do
         echo "The SDK native library for $abi is not a matching ELF shared object" >&2
         exit 1
     fi
+    if [[ "$elf_class" == ELF64 ]]; then
+        program_headers=$(readelf --program-headers --wide "$library")
+        if ! awk '$1 == "LOAD" { print $NF }' <<< "$program_headers" | (
+            found=false
+            while read -r alignment; do
+                [[ "$alignment" =~ ^0x[0-9a-fA-F]+$ ]] && (( alignment >= 0x4000 )) || exit 1
+                found=true
+            done
+            "$found"
+        ); then
+            echo "The SDK native library for $abi has invalid 16 KiB load segment alignment" >&2
+            exit 1
+        fi
+    fi
     if ! readelf --dyn-syms --wide "$library" | awk -v method="$subscription_method" -v checksum="$subscription_checksum" '
         $4 == "FUNC" && $5 == "GLOBAL" && $6 == "DEFAULT" && $7 != "UND" {
             if ($8 == method) method_found = 1
