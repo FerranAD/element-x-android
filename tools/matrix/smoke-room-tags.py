@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
@@ -78,6 +78,39 @@ def seed_sticker_pack(room_path, token):
     state_path = f'{room_path}/state/m.room.image_pack/smoke'
     request('PUT', state_path, pack, token)
     return state_path, pack, sticker, image
+
+
+def verify_room_pack_lifecycle(room_path, pack, writer):
+    member = request('POST', '/v3/register', {
+        'username': 'sticker-lifecycle-member',
+        'password': secrets.token_hex(16),
+        'auth': {'type': 'm.login.dummy'},
+    })
+    request('POST', f'{room_path}/invite', {'user_id': member['user_id']}, writer)
+    token = member['access_token']
+    request('POST', f'{room_path}/join', {}, token)
+    state_path = f'{room_path}/state/m.room.image_pack/element-x-enhanced-00000000-0000-0000-0000-000000000001'
+
+    request('PUT', state_path, pack, writer)
+    assert request('GET', state_path, token=token) == pack
+
+    updated = {**pack, 'pack': {**pack['pack'], 'display_name': 'Updated smoke pack'}}
+    request('PUT', state_path, updated, writer)
+    assert request('GET', state_path, token=token) == updated
+
+    empty = {'images': {}}
+    try:
+        request('PUT', state_path, empty, token)
+    except HTTPError as error:
+        assert error.code == 403
+        assert json.load(error)['errcode'] == 'M_FORBIDDEN'
+    else:
+        raise AssertionError('The non-privileged room member cleared the image pack')
+    assert request('GET', state_path, token=token) == updated
+
+    request('PUT', state_path, empty, writer)
+    assert request('GET', state_path, token=token) == empty
+    print('Room pack lifecycle passed. A second account observed publication, update and removal. Synapse denied removal without permission.')
 
 
 def received_sticker(room, checkpoint, expected, token):
@@ -166,6 +199,7 @@ trusted_key_servers: []
             sticker_room_path = f'/v3/rooms/{quote_segment(sticker_room)}'
             state_path, pack, sticker, image = seed_sticker_pack(sticker_room_path, writer)
             assert request('GET', state_path, token=reader) == pack
+            verify_room_pack_lifecycle(sticker_room_path, pack, writer)
             subscriptions_path = f'/v3/user/{quote_segment(user)}/account_data/m.image_pack.rooms'
             subscribed = {'rooms': {sticker_room: {'smoke': {}}}}
             request('PUT', subscriptions_path, subscribed, writer)

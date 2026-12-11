@@ -28,7 +28,7 @@ The sticker picker shows which packs the current Matrix account subscribes to. B
 
 ## Local smoke test
 
-Run `python3 tools/matrix/smoke-room-tags.py --stickers` with `synapse_homeserver` on PATH. The fixture creates a disposable unencrypted room, uploads a PNG, publishes a room pack, and verifies that a second Matrix device reads the pack, downloads the original bytes, receives an `m.sticker` event, and reads subscription changes written by the first device.
+Run `python3 tools/matrix/smoke-room-tags.py --stickers` with `synapse_homeserver` on PATH. The fixture creates a disposable unencrypted room, uploads a PNG, publishes a room pack, and verifies that a second Matrix device reads the pack, downloads the original bytes, receives an `m.sticker` event, and reads subscription changes written by the first device. A separate room member also checks the publish, update and removal sequence under the fork’s state key. The server rejects a removal from that member and accepts it from the room creator. The protocol fixture passed with both the PNG and animated GIF assets.
 
 Use `--animated-sticker` to run the same checks with the repository’s animated GIF fixture. Fetch the fixture with Git LFS first. The server check verifies byte preservation and event metadata. To verify playback, run the Android path and watch the sticker cycle through its frames.
 
