@@ -7,4 +7,13 @@ package io.element.android.libraries.preferences.api.store
 import io.element.android.libraries.matrix.api.room.PackSticker
 
 /** A pack kept on this device for one Matrix account. */
-data class PersonalStickerPack(val id: String, val name: String, val stickers: List<PackSticker> = emptyList())
+data class PersonalStickerPack(val id: String, val name: String, val stickers: List<PackSticker> = emptyList()) {
+    fun moveSticker(url: String, earlier: Boolean): PersonalStickerPack {
+        val index = stickers.indexOfFirst { it.url == url }
+        val destination = index + if (earlier) -1 else 1
+        if (index < 0 || destination !in stickers.indices) return this
+        val updated = stickers.toMutableList()
+        updated.add(destination, updated.removeAt(index))
+        return copy(stickers = updated)
+    }
+}

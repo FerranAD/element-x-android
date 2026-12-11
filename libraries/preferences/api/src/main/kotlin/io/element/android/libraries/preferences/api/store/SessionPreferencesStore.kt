@@ -118,6 +118,7 @@ interface SessionPreferencesStore {
     suspend fun renamePersonalStickerPack(id: String, name: String)
     suspend fun deletePersonalStickerPack(id: String)
     suspend fun addPersonalPackSticker(id: String, sticker: PackSticker)
+    suspend fun movePersonalPackSticker(id: String, url: String, earlier: Boolean)
     suspend fun removePersonalPackSticker(id: String, url: String)
 
     /** Erases every preference of this session, so they all fall back to their defaults. */

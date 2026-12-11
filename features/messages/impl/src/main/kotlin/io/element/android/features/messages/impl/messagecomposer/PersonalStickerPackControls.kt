@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,9 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextField
 import io.element.android.libraries.matrix.api.room.PackSticker
@@ -61,6 +65,9 @@ internal fun PersonalStickerPackControls(state: MessageComposerState) {
                 managing = false
                 closeEditor()
                 state.eventSink(MessageComposerEvent.SendSticker(it))
+            },
+            onMoveSticker = { target, sticker, earlier ->
+                state.eventSink(MessageComposerEvent.MovePersonalPackSticker(target.id, sticker.url, earlier))
             },
             onRemoveSticker = { target, sticker ->
                 state.eventSink(MessageComposerEvent.RemovePersonalPackSticker(target.id, sticker.url))
@@ -112,6 +119,7 @@ private fun PersonalStickerPackEditor(
     onDismiss: () -> Unit,
     canSendStickers: Boolean = false,
     onSendSticker: (PackSticker) -> Unit = {},
+    onMoveSticker: (PersonalStickerPack, PackSticker, Boolean) -> Unit = { _, _, _ -> },
     onRemoveSticker: (PersonalStickerPack, PackSticker) -> Unit = { _, _ -> },
 ) {
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
@@ -141,13 +149,31 @@ private fun PersonalStickerPackEditor(
                 )
                 if (existingPack != null) {
                     LazyColumn(modifier = Modifier.heightIn(max = 160.dp)) {
-                        items(existingPack.stickers, key = PackSticker::url) { sticker ->
+                        itemsIndexed(existingPack.stickers, key = { _, sticker -> sticker.url }) { index, sticker ->
                             Row {
                                 TextButton(
                                     enabled = canSendStickers,
                                     onClick = { onSendSticker(sticker) },
                                     modifier = Modifier.weight(1f),
                                 ) { Text(sticker.body.ifBlank { sticker.shortcode }) }
+                                IconButton(
+                                    enabled = index > 0,
+                                    onClick = { onMoveSticker(existingPack, sticker, true) },
+                                ) {
+                                    Icon(
+                                        imageVector = CompoundIcons.ChevronUp(),
+                                        contentDescription = stringResource(R.string.a11y_move_sticker_up, sticker.body.ifBlank { sticker.shortcode }),
+                                    )
+                                }
+                                IconButton(
+                                    enabled = index < existingPack.stickers.lastIndex,
+                                    onClick = { onMoveSticker(existingPack, sticker, false) },
+                                ) {
+                                    Icon(
+                                        imageVector = CompoundIcons.ChevronDown(),
+                                        contentDescription = stringResource(R.string.a11y_move_sticker_down, sticker.body.ifBlank { sticker.shortcode }),
+                                    )
+                                }
                                 TextButton(onClick = { onRemoveSticker(existingPack, sticker) }) {
                                     Text(stringResource(CommonStrings.action_remove))
                                 }

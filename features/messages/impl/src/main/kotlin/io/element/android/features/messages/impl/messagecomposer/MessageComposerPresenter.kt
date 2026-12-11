@@ -366,6 +366,7 @@ class MessageComposerPresenter(
                 is MessageComposerEvent.RenamePersonalStickerPack,
                 is MessageComposerEvent.DeletePersonalStickerPack,
                 is MessageComposerEvent.AddPersonalPackSticker,
+                is MessageComposerEvent.MovePersonalPackSticker,
                 is MessageComposerEvent.RemovePersonalPackSticker -> localCoroutineScope.launch {
                     runCatchingExceptions {
                         when (event) {
@@ -376,6 +377,9 @@ class MessageComposerPresenter(
                                 if (room.info().isEncrypted == false) {
                                     sessionPreferencesStore.addPersonalPackSticker(event.packId, event.sticker)
                                 }
+                            }
+                            is MessageComposerEvent.MovePersonalPackSticker -> {
+                                sessionPreferencesStore.movePersonalPackSticker(event.packId, event.url, event.earlier)
                             }
                             is MessageComposerEvent.RemovePersonalPackSticker -> sessionPreferencesStore.removePersonalPackSticker(event.packId, event.url)
                         }

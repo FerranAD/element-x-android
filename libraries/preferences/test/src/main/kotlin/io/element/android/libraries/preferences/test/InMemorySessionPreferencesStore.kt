@@ -174,6 +174,10 @@ class InMemorySessionPreferencesStore(
         }
     }
 
+    override suspend fun movePersonalPackSticker(id: String, url: String, earlier: Boolean) {
+        personalPacks.update { packs -> packs.map { if (it.id == id) it.moveSticker(url, earlier) else it } }
+    }
+
     override suspend fun removePersonalPackSticker(id: String, url: String) {
         personalPacks.update { packs ->
             packs.map { if (it.id == id) it.copy(stickers = it.stickers.filterNot { sticker -> sticker.url == url }) else it }

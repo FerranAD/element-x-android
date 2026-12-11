@@ -33,6 +33,7 @@ sealed interface MessageComposerEvent {
     data class RenamePersonalStickerPack(val pack: PersonalStickerPack, val name: String) : MessageComposerEvent
     data class DeletePersonalStickerPack(val pack: PersonalStickerPack) : MessageComposerEvent
     data class AddPersonalPackSticker(val packId: String, val sticker: PackSticker) : MessageComposerEvent
+    data class MovePersonalPackSticker(val packId: String, val url: String, val earlier: Boolean) : MessageComposerEvent
     data class RemovePersonalPackSticker(val packId: String, val url: String) : MessageComposerEvent
     data object LoadStickerPacks : MessageComposerEvent
     data class ToggleStickerPackSubscription(val pack: StickerPack) : MessageComposerEvent

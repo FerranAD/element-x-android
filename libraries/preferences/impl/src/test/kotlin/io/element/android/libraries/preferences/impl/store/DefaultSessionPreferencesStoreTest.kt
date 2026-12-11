@@ -44,6 +44,7 @@ class DefaultSessionPreferencesStoreTest {
             url = sticker,
             info = ImageInfo(32, 64, "image/gif", 100, null, null, null),
         )
+        val otherSticker = packSticker.copy(url = "mxc://example.org/other")
         val firstJob = Job()
         try {
             val store = DefaultSessionPreferencesStore(context, alice, CoroutineScope(firstJob + Dispatchers.IO))
@@ -54,8 +55,12 @@ class DefaultSessionPreferencesStoreTest {
             assertThat(pack.name).isEqualTo("First name")
             store.addPersonalPackSticker(pack.id, packSticker)
             store.addPersonalPackSticker(pack.id, packSticker)
+            store.addPersonalPackSticker(pack.id, otherSticker)
+            store.movePersonalPackSticker(pack.id, otherSticker.url, earlier = true)
+            store.movePersonalPackSticker(pack.id, otherSticker.url, earlier = true)
+            store.movePersonalPackSticker(pack.id, "mxc://example.org/missing", earlier = false)
             store.renamePersonalStickerPack(pack.id, "Renamed pack")
-            assertThat(store.personalStickerPacks().first()).containsExactly(pack.copy(name = "Renamed pack", stickers = listOf(packSticker)))
+            assertThat(store.personalStickerPacks().first()).containsExactly(pack.copy(name = "Renamed pack", stickers = listOf(otherSticker, packSticker)))
         } finally {
             firstJob.cancelAndJoin()
         }
@@ -72,7 +77,10 @@ class DefaultSessionPreferencesStoreTest {
             assertThat(other.personalStickerPacks().first()).isEmpty()
             val pack = reopened.personalStickerPacks().first().single()
             assertThat(pack.name).isEqualTo("Renamed pack")
-            assertThat(pack.stickers).containsExactly(packSticker)
+            assertThat(pack.stickers).containsExactly(otherSticker, packSticker).inOrder()
+            reopened.movePersonalPackSticker(pack.id, otherSticker.url, earlier = false)
+            assertThat(reopened.personalStickerPacks().first().single().stickers).containsExactly(packSticker, otherSticker).inOrder()
+            reopened.removePersonalPackSticker(pack.id, otherSticker.url)
             reopened.removePersonalPackSticker(pack.id, sticker)
             assertThat(reopened.personalStickerPacks().first().single().stickers).isEmpty()
             reopened.deletePersonalStickerPack(pack.id)
