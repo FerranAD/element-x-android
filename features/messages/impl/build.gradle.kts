@@ -27,6 +27,8 @@ setupDependencyInjection()
 
 dependencies {
     implementation(libs.serialization.json)
+    implementation(platform(libs.network.okhttp.bom))
+    implementation(libs.network.okhttp)
     api(projects.features.messages.api)
     implementation(projects.appconfig)
     implementation(projects.features.call.api)

@@ -8,4 +8,19 @@ Open the composer picker, choose **GIF**, and tap **Choose GIF from device**. An
 - GIPHY provides search and trending with an API key. Its standard integration guidance requires attribution and prohibits proxying and caching its responses or assets. Those terms conflict with the proposed proxy and offline design. [GIPHY API documentation](https://developers.giphy.com/docs/api/) · [GIPHY API terms](https://support.giphy.com/hc/en-us/articles/360028134111-GIPHY-API-Terms-of-Service)
 - KLIPY provides search and trending with an API key and requires attribution. Its standard terms limit local storage to search-result thumbnails. A deployment needs permission covering the intended Matrix upload and storage before adopting this provider. [KLIPY search API](https://docs.klipy.com/gif-api/gifs-search-api) · [KLIPY API terms](https://klipy.com/support/api-terms)
 
-A self-hosted catalogue of GIFs licensed for redistribution can support search, previews and Matrix re-upload without distributing third-party credentials. Remote search still needs endpoint configuration, informed opt-in, pagination, bounded downloads, history and cache controls.
+## Set up an online catalogue
+
+Use GIFs you have permission to redistribute through Matrix. Name each image after its catalogue ID, for example `waving-cat.gif`. In the same directory, create `index.json`:
+
+```json
+[
+  {"id": "waving-cat", "title": "A waving cat"}
+]
+```
+
+Run `python3 tools/gif/catalogue.py /path/to/index.json`. Serve its loopback listener on port 8765 through an HTTPS reverse proxy. If you publish it under a prefix such as `/catalogue/`, configure the proxy to strip that prefix before forwarding. Apply request-rate limits and avoid recording URLs or query strings in the proxy’s access logs. The catalogue returns an ordered browse list for empty queries and matches titles for searches. A compatible endpoint can implement the same contract:
+
+- `GET /search?q=cat&cursor=24` returns JSON with `items`, an array of up to 30 objects with `id` and `title`, and an optional `next_cursor`. Cursor values are opaque to the app.
+- `GET /gif/{id}` returns the original `image/gif` bytes. IDs contain letters, digits, underscores, or hyphens. Responses must stay on the configured HTTPS host and within the app’s byte limits.
+
+In the composer’s **GIF** tab, choose **Enable online GIFs**, enter the HTTPS base URL, then confirm. The app contacts that endpoint for searches and selected downloads. The operator can see your IP address, query terms, and which GIFs you download. The app keeps the URL and consent for the current picker session. Choose **Disable online GIFs** to clear that session’s consent. Remote results open the same Matrix attachment preview as local GIFs. Remote thumbnails, favourites, history, and offline caching remain open.

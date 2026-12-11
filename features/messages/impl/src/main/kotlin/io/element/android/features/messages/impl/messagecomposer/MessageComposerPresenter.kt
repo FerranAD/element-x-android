@@ -384,6 +384,16 @@ class MessageComposerPresenter(
                 MessageComposerEvent.ClearRecentStickers -> localCoroutineScope.launch {
                     runCatchingExceptions { sessionPreferencesStore.clearRecentStickers() }
                 }
+                is MessageComposerEvent.PreviewRemoteGif -> {
+                    if (showEmojiPicker && room.info().isEncrypted != null) {
+                        localCoroutineScope.launch {
+                            val opened = previewValidatedImage(requiredMimeType = MimeTypes.Gif, canPreview = { room.info().isEncrypted != null }) {
+                                event.bytes.inputStream().use(privateStickerImageValidator::stage)
+                            }
+                            if (opened) showEmojiPicker = false
+                        }
+                    }
+                }
                 MessageComposerEvent.ChooseLocalGif -> {
                     if (showEmojiPicker && room.info().isEncrypted != null) {
                         showEmojiPicker = false
@@ -1095,13 +1105,20 @@ class MessageComposerPresenter(
         )
     }
 
-    private suspend fun previewValidatedImage(uri: Uri, requiredMimeType: String? = null, canPreview: () -> Boolean): Boolean {
+    private suspend fun previewValidatedImage(uri: Uri, requiredMimeType: String? = null, canPreview: () -> Boolean): Boolean =
+        previewValidatedImage(requiredMimeType, canPreview) { privateStickerImageValidator.stage(uri) }
+
+    private suspend fun previewValidatedImage(
+        requiredMimeType: String?,
+        canPreview: () -> Boolean,
+        stageImage: () -> PrivateStickerImageValidator.StagedImage,
+    ): Boolean {
         var stagedImage: PrivateStickerImageValidator.StagedImage? = null
         var openedPreview = false
         try {
             runCatchingExceptions {
                 val localMedia = withContext(dispatchers.io) {
-                    val image = privateStickerImageValidator.stage(uri).also { stagedImage = it }
+                    val image = stageImage().also { stagedImage = it }
                     require(requiredMimeType == null || image.mimeType == requiredMimeType)
                     createLocalMedia(image.uri, image.mimeType)
                 }

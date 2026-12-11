@@ -9,9 +9,11 @@ package io.element.android.features.messages.impl.messagecomposer
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,7 +30,13 @@ import io.element.android.libraries.matrix.api.room.StickerPack
 import io.element.android.libraries.preferences.api.store.PersonalStickerPack
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 class ComposerStickerTabTest : RobolectricTest() {
     @Test
@@ -48,6 +56,35 @@ class ComposerStickerTabTest : RobolectricTest() {
         onNodeWithText("GIF").performClick()
         onNodeWithText("Choose GIF from device").performClick()
         runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.ChooseLocalGif) }
+    }
+
+    @Test
+    fun `online GIF browsing contacts the selected catalogue only after consent`() = runAndroidComposeUiTest {
+        val requests = AtomicInteger()
+        val catalogue = RemoteGifCatalogue(
+            OkHttpClient.Builder().addInterceptor { chain ->
+                requests.incrementAndGet()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("Test response")
+                    .body("""{"items":[{"id":"wave","title":"A waving cat"}]}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+            }.build(),
+        )
+        setSafeContent { ComposerGifTab(eventSink = {}, catalogue = catalogue) }
+
+        runOnIdle { assertThat(requests.get()).isEqualTo(0) }
+        val enable = hasText("Enable online GIFs") and hasClickAction()
+        onNode(enable).performClick()
+        onNode(hasSetTextAction()).performTextReplacement("https://example.org/catalogue")
+        runOnIdle { assertThat(requests.get()).isEqualTo(0) }
+
+        onNode(enable and hasAnyAncestor(isDialog())).performClick()
+        waitUntil(timeoutMillis = 5_000) { requests.get() > 0 }
+        onNodeWithText("Disable online GIFs").performClick()
+        runOnIdle { assertThat(requests.get()).isEqualTo(1) }
     }
 
     @Test

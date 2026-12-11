@@ -30,6 +30,7 @@ sealed interface MessageComposerEvent {
     data class ToggleFavouriteSticker(val sticker: PackSticker) : MessageComposerEvent
     data object ClearRecentStickers : MessageComposerEvent
     data object ChooseLocalGif : MessageComposerEvent
+    class PreviewRemoteGif(val bytes: ByteArray) : MessageComposerEvent
     data object ChoosePrivateStickerImage : MessageComposerEvent
     data class CreatePersonalStickerPack(val name: String) : MessageComposerEvent
     data class RenamePersonalStickerPack(val pack: PersonalStickerPack, val name: String) : MessageComposerEvent

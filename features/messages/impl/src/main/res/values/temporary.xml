@@ -71,4 +71,13 @@
     <string name="screen_room_picker_gif">GIF</string>
     <string name="screen_room_choose_local_gif">Choose GIF from device</string>
     <string name="screen_room_local_gif_invalid">Choose a valid GIF up to 8 MiB and 2048 pixels per side.</string>
+    <string name="screen_room_enable_gif_catalogue">Enable online GIFs</string>
+    <string name="screen_room_disable_gif_catalogue">Disable online GIFs</string>
+    <string name="screen_room_gif_catalogue_endpoint">HTTPS catalogue URL</string>
+    <string name="screen_room_gif_catalogue_disclosure">The catalogue at the URL you enter can see your IP address, search terms and which GIFs you download. If the URL is a proxy, that proxy receives these details. Enable online GIFs only for a catalogue you trust.</string>
+    <string name="screen_room_search_gif_catalogue">Search GIFs</string>
+    <string name="screen_room_gif_catalogue_empty">No GIFs found</string>
+    <string name="screen_room_gif_catalogue_more">Load more</string>
+    <string name="screen_room_gif_catalogue_rate_limited">The catalogue is receiving too many requests. Try again shortly.</string>
+    <string name="screen_room_gif_catalogue_failed">Couldn’t load GIFs. Check your connection and catalogue address.</string>
 </resources>

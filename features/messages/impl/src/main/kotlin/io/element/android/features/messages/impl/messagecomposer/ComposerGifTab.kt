@@ -1,0 +1,181 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+package io.element.android.features.messages.impl.messagecomposer
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import io.element.android.features.messages.impl.R
+import io.element.android.libraries.core.extensions.runCatchingExceptions
+import io.element.android.libraries.designsystem.preview.ElementPreview
+import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
+import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.theme.components.TextField
+import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.coroutines.delay
+import okhttp3.HttpUrl
+
+@Composable
+internal fun ComposerGifTab(eventSink: (MessageComposerEvent) -> Unit, catalogue: RemoteGifCatalogue = remember { RemoteGifCatalogue() }) {
+    var configuring by rememberSaveable { mutableStateOf(false) }
+    var enabledEndpoint by rememberSaveable { mutableStateOf<String?>(null) }
+    val endpoint = remember(enabledEndpoint) { enabledEndpoint?.let(RemoteGifCatalogue::parseEndpoint) }
+    Column(Modifier.fillMaxSize()) {
+        Row {
+            TextButton(onClick = { eventSink(MessageComposerEvent.ChooseLocalGif) }) {
+                Text(stringResource(R.string.screen_room_choose_local_gif))
+            }
+            if (endpoint == null) {
+                TextButton(onClick = { configuring = true }) {
+                    Text(stringResource(R.string.screen_room_enable_gif_catalogue))
+                }
+            } else {
+                TextButton(onClick = { enabledEndpoint = null }) {
+                    Text(stringResource(R.string.screen_room_disable_gif_catalogue))
+                }
+            }
+        }
+        if (endpoint != null) {
+            GifCatalogueResults(endpoint, catalogue) { eventSink(MessageComposerEvent.PreviewRemoteGif(it)) }
+        }
+    }
+    if (configuring) {
+        GifCatalogueConsentDialog(
+            onDismiss = { configuring = false },
+            onEnable = {
+                enabledEndpoint = it.toString()
+                configuring = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun GifCatalogueConsentDialog(onDismiss: () -> Unit, onEnable: (HttpUrl) -> Unit) {
+    var input by remember { mutableStateOf("") }
+    val endpoint = remember(input) { RemoteGifCatalogue.parseEndpoint(input) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.screen_room_enable_gif_catalogue)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.screen_room_gif_catalogue_disclosure))
+                TextField(
+                    value = input,
+                    onValueChange = { input = it.take(2048) },
+                    label = stringResource(R.string.screen_room_gif_catalogue_endpoint),
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = endpoint != null,
+                onClick = { endpoint?.let(onEnable) },
+            ) { Text(stringResource(R.string.screen_room_enable_gif_catalogue)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun GifCatalogueResults(endpoint: HttpUrl, catalogue: RemoteGifCatalogue, onPreview: (ByteArray) -> Unit) {
+    var query by rememberSaveable(endpoint.toString()) { mutableStateOf("") }
+    var items by remember(endpoint, query) { mutableStateOf(emptyList<RemoteGif>()) }
+    var nextCursor by remember(endpoint, query) { mutableStateOf<String?>(null) }
+    var requestedCursor by remember(endpoint, query) { mutableStateOf<String?>(null) }
+    var retry by remember(endpoint, query) { mutableIntStateOf(0) }
+    var loading by remember(endpoint, query) { mutableStateOf(true) }
+    var error by remember(endpoint, query) { mutableStateOf<Int?>(null) }
+    var selected by remember(endpoint) { mutableStateOf<RemoteGif?>(null) }
+    var downloadError by remember(endpoint) { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(endpoint, query, requestedCursor, retry) {
+        loading = true
+        error = null
+        if (requestedCursor == null && retry == 0) delay(300)
+        runCatchingExceptions { catalogue.search(endpoint, query.trim(), requestedCursor) }
+            .onSuccess { page ->
+                items = (items + page.items).distinctBy(RemoteGif::id).take(150)
+                nextCursor = page.nextCursor?.takeUnless { it == requestedCursor || items.size >= 150 }
+            }
+            .onFailure { error = it.gifError() }
+        loading = false
+    }
+    LaunchedEffect(endpoint, selected) {
+        val gif = selected ?: return@LaunchedEffect
+        downloadError = null
+        runCatchingExceptions { catalogue.download(endpoint, gif) }
+            .onSuccess(onPreview)
+            .onFailure { downloadError = it.gifError() }
+        selected = null
+    }
+
+    TextField(
+        value = query,
+        onValueChange = { query = it.take(100) },
+        label = stringResource(R.string.screen_room_search_gif_catalogue),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+    )
+    LazyColumn {
+        items(items, key = RemoteGif::id) { gif ->
+            TextButton(onClick = { selected = gif }, enabled = selected == null) { Text(gif.title) }
+        }
+        item {
+            downloadError?.let { Text(stringResource(it)) }
+            if (loading || selected != null) {
+                CircularProgressIndicator()
+            }
+            val searchError = error
+            if (searchError != null) {
+                Text(stringResource(searchError))
+                TextButton(onClick = { retry++ }) { Text(stringResource(CommonStrings.action_retry)) }
+            } else if (!loading) {
+                if (items.isEmpty()) Text(stringResource(R.string.screen_room_gif_catalogue_empty))
+                nextCursor?.let { cursor ->
+                    TextButton(onClick = { requestedCursor = cursor }) { Text(stringResource(R.string.screen_room_gif_catalogue_more)) }
+                }
+            }
+        }
+    }
+}
+
+private fun Throwable.gifError(): Int = if (this is GifCatalogueRateLimited) {
+    R.string.screen_room_gif_catalogue_rate_limited
+} else {
+    R.string.screen_room_gif_catalogue_failed
+}
+
+@PreviewsDayNight
+@Composable
+internal fun ComposerGifTabPreview() = ElementPreview {
+    ComposerGifTab(eventSink = {})
+}
+
+@PreviewsDayNight
+@Composable
+internal fun GifCatalogueConsentDialogPreview() = ElementPreview {
+    GifCatalogueConsentDialog({}, {})
+}
