@@ -103,6 +103,7 @@ import org.matrix.rustcomponents.sdk.IdentityStatusChange as RustIdentityStateCh
 import org.matrix.rustcomponents.sdk.KnockRequest as InnerKnockRequest
 import org.matrix.rustcomponents.sdk.SpaceService as InnerSpaceService
 import org.matrix.rustcomponents.sdk.Timeline as InnerTimeline
+import uniffi.ruma_events.StateEventType as RustStateEventType
 
 class JoinedRustRoom(
     private val baseRoom: RustBaseRoom,
@@ -131,11 +132,26 @@ class JoinedRustRoom(
 
     override suspend fun publishStickerPack(stateKey: String, contentJson: String): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
-            check(info().isEncrypted == false)
-            check(roomPermissions().use(false) { it.canOwnUserSendState(StateEventType.RoomImagePack) })
-            innerRoom.sendStateEventRaw("m.room.image_pack", stateKey, contentJson, RequestConfigOverride(retryLimit = 0uL, timeout = null))
-            Unit
+            checkCanWriteStickerPack()
+            sendStickerPackState(stateKey, contentJson)
         }
+    }
+
+    override suspend fun renameStickerPack(stateKey: String, previousName: String?, name: String): Result<Unit> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            checkCanWriteStickerPack()
+            val event = innerRoom.stateEvents(RustStateEventType.RoomImagePack).single { it.stateKey == stateKey }
+            sendStickerPackState(stateKey, renameStickerPackContent(event.contentJson, previousName, name))
+        }
+    }
+
+    private suspend fun checkCanWriteStickerPack() {
+        check(info().isEncrypted == false)
+        check(roomPermissions().use(false) { it.canOwnUserSendState(StateEventType.RoomImagePack) })
+    }
+
+    private suspend fun sendStickerPackState(stateKey: String, contentJson: String) {
+        innerRoom.sendStateEventRaw("m.room.image_pack", stateKey, contentJson, RequestConfigOverride(retryLimit = 0uL, timeout = null))
     }
 
     override suspend fun availableStickerPacks(): Result<List<StickerPack>> = withContext(roomDispatcher) {

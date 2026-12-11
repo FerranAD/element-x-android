@@ -56,4 +56,6 @@
     <string name="screen_room_local_sticker_crop">Crop or rotate</string>
     <string name="screen_room_local_sticker_crop_failed">Couldn’t apply the image edits</string>
     <string name="screen_room_resize_local_sticker">Resize to %1$d px</string>
+    <string name="screen_room_rename_room_sticker_pack">Rename room pack</string>
+    <string name="screen_room_rename_room_sticker_pack_failed">Couldn’t rename the room pack. Reopen the picker and try again.</string>
 </resources>

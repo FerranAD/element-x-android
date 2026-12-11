@@ -34,10 +34,13 @@ import kotlinx.coroutines.flow.StateFlow
  * An instance owns SDK resources, in particular [liveTimeline], so it must be closed once no longer needed.
  */
 interface JoinedRoom : BaseRoom {
-    /** Sticker packs available from this room, its Spaces, and the current account's enabled packs. */
+    suspend fun renameStickerPack(stateKey: String, previousName: String?, name: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException())
+
     suspend fun publishStickerPack(stateKey: String, contentJson: String): Result<Unit> =
         Result.failure(UnsupportedOperationException())
 
+    /** Sticker packs available from this room, its Spaces, and the current account's enabled packs. */
     suspend fun availableStickerPacks(): Result<List<StickerPack>>
 
     val canChangeStickerPackSubscriptions: Boolean get() = false

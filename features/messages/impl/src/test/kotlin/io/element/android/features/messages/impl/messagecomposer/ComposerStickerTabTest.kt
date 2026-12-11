@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -132,6 +133,30 @@ class ComposerStickerTabTest : RobolectricTest() {
 
         onNode(publishButton).performClick()
         runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.PublishPersonalStickerPack(pack.id)) }
+    }
+
+    @Test
+    fun `rename targets a pack published by another client in the current room`() = runAndroidComposeUiTest {
+        val roomId = RoomId("!current:example.org")
+        val pack = StickerPack(roomId, "", "Animals", null, listOf(PackSticker("cat", "Cat", "mxc://example.org/cat", null)))
+        val externalPack = pack.copy(roomId = RoomId("!external:example.org"), displayName = "External animals")
+        val events = mutableListOf<MessageComposerEvent>()
+        setSafeContent {
+            ComposerStickerTab(
+                aMessageComposerState(eventSink = { events.add(it) }).copy(
+                    canSendPackStickers = true,
+                    canPublishPersonalStickerPacks = true,
+                    stickerRoomId = roomId,
+                    stickerPacks = AsyncAction.Success(listOf(externalPack, pack)),
+                ),
+            )
+        }
+
+        onNode(hasText("Rename room pack") and hasClickAction()).performClick()
+        onNode(hasText("Animals") and hasSetTextAction()).performTextReplacement("Pets")
+        onNodeWithText("Save").performClick()
+
+        runOnIdle { assertThat(events).containsExactly(MessageComposerEvent.RenameRoomStickerPack(pack, "Pets")) }
     }
 
     @Test

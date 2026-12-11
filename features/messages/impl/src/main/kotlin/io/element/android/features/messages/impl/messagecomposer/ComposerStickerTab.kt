@@ -217,7 +217,10 @@ private fun StickerPackGrid(state: MessageComposerState, sharedPacks: List<Stick
                             style = ElementTheme.typography.fontBodySmRegular,
                         )
                     }
-                    RemovePublishedStickerPackControl(pack, state)
+                    if (state.canPublishPersonalStickerPacks && pack.roomId == state.stickerRoomId) {
+                        RenameRoomStickerPackControl(pack, state)
+                        RemovePublishedStickerPackControl(pack, state)
+                    }
                 pack.attribution?.let { Text(it, style = ElementTheme.typography.fontBodySmRegular) }
                     if (state.canChangeStickerPackSubscriptions) {
                         TextButton(
@@ -240,8 +243,59 @@ private fun StickerPackGrid(state: MessageComposerState, sharedPacks: List<Stick
 }
 
 @Composable
+private fun RenameRoomStickerPackControl(pack: StickerPack, state: MessageComposerState) {
+    var editing by rememberSaveable(pack.stateKey) { mutableStateOf(false) }
+    val label = stringResource(R.string.screen_room_rename_room_sticker_pack)
+    TextButton(onClick = { editing = true }, enabled = !state.isPublishingPersonalStickerPack) { Text(label) }
+    if (editing) {
+        RenameRoomStickerPackDialog(
+            initialName = pack.displayName,
+            onDismiss = { editing = false },
+            onSave = { previousName, name ->
+                editing = false
+                state.eventSink(MessageComposerEvent.RenameRoomStickerPack(pack.copy(displayName = previousName), name))
+            },
+        )
+    }
+}
+
+@Composable
+private fun RenameRoomStickerPackDialog(initialName: String?, onDismiss: () -> Unit, onSave: (String?, String) -> Unit) {
+    val previousName by rememberSaveable { mutableStateOf(initialName) }
+    var name by rememberSaveable { mutableStateOf(previousName.orEmpty()) }
+    val trimmed = name.trim()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.screen_room_rename_room_sticker_pack)) },
+        text = {
+            TextField(
+                value = name,
+                onValueChange = { name = it.take(80) },
+                label = stringResource(R.string.screen_room_personal_sticker_pack_name),
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(
+                enabled = trimmed.isNotEmpty() && trimmed.length <= 80 && trimmed != previousName && trimmed.none(Char::isISOControl),
+                onClick = { onSave(previousName, trimmed) },
+            ) { Text(stringResource(CommonStrings.action_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(CommonStrings.action_cancel)) }
+        },
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun RenameRoomStickerPackDialogPreview() = ElementPreview {
+    RenameRoomStickerPackDialog("Animals", {}, { _, _ -> })
+}
+
+@Composable
 private fun RemovePublishedStickerPackControl(pack: StickerPack, state: MessageComposerState) {
-    if (!state.canPublishPersonalStickerPacks || pack.roomId != state.stickerRoomId || !StickerPackDocument.isPublishedRoomPack(pack.stateKey)) return
+    if (!StickerPackDocument.isPublishedRoomPack(pack.stateKey)) return
     var confirming by rememberSaveable(pack.stateKey) { mutableStateOf(false) }
     val label = stringResource(R.string.screen_room_remove_published_sticker_pack)
     TextButton(onClick = { confirming = true }, enabled = !state.isPublishingPersonalStickerPack) { Text(label) }

@@ -510,6 +510,34 @@ class MessageComposerPresenter(
                         }
                     }
                 }
+                is MessageComposerEvent.RenameRoomStickerPack -> {
+                    if (showEmojiPicker && canPublishPersonalStickerPacks && !isPublishingPersonalStickerPack && event.pack.roomId == room.roomId) {
+                        isPublishingPersonalStickerPack = true
+                        localCoroutineScope.launch {
+                            try {
+                                room.renameStickerPack(event.pack.stateKey, event.pack.displayName, event.name).fold(
+                                    onSuccess = {
+                                        val current = (stickerPacks as? AsyncAction.Success)?.data
+                                        if (current != null) {
+                                            stickerPacks = AsyncAction.Success(current.map { pack ->
+                                                if (pack.roomId == room.roomId && pack.stateKey == event.pack.stateKey) {
+                                                    pack.copy(displayName = event.name)
+                                                } else {
+                                                    pack
+                                                }
+                                            })
+                                        }
+                                    },
+                                    onFailure = {
+                                        snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_rename_room_sticker_pack_failed))
+                                    },
+                                )
+                            } finally {
+                                isPublishingPersonalStickerPack = false
+                            }
+                        }
+                    }
+                }
                 is MessageComposerEvent.RemovePublishedStickerPack,
                 is MessageComposerEvent.PublishPersonalStickerPack -> {
                     if (showEmojiPicker && canPublishPersonalStickerPacks && !isPublishingPersonalStickerPack) {
