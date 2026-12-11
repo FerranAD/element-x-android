@@ -29,3 +29,5 @@ Run `python3 tools/matrix/smoke-room-tags.py --stickers` with `synapse_homeserve
 Use `--animated-sticker` to run the same checks with the repository’s animated GIF fixture. Fetch the fixture with Git LFS first. The server check verifies byte preservation and event metadata. To verify playback, run the Android path and watch the sticker cycle through its frames.
 
 For the Android path, install a current fork APK on a disposable emulator and add `--android emulator-5554`. Sign in to the printed homeserver as `room-tags-smoke`, using the fixture's `password` command with the Android password field focused. Open **Sticker smoke room**, choose **Smoke sticker** in the **Stickers** tab, then enter `sticker` in the fixture terminal to verify the event and media metadata on the second device. Check the timeline image on Android separately.
+
+To verify the Android subscription write, tap **Subscribe to pack** in **Sticker smoke room**, then enter `subscription` in the fixture terminal. The second Matrix device should report that Smoke pack is subscribed. Tap **Unsubscribe from pack** and repeat the command to verify removal.

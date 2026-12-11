@@ -203,6 +203,7 @@ trusted_key_servers: []
                 print('Commands: password (focus the password field first), swap, message, exit.')
                 if options.stickers or options.animated_sticker:
                     print('Open Sticker smoke room and send Smoke sticker from Smoke pack. Enter sticker to verify the event.')
+                    print('Tap Subscribe to pack or Unsubscribe from pack, then enter subscription to read the account state on the second device.')
                 orders = [0.1, 0.2]
                 commands = map(str.strip, sys.stdin)
                 for command in iter(lambda: next(commands, 'exit'), 'exit'):
@@ -219,6 +220,10 @@ trusted_key_servers: []
                             print('Verified the Android sticker event and its media metadata on the second device.')
                         else:
                             print('No matching sticker event yet.')
+                    elif command == 'subscription' and (options.stickers or options.animated_sticker):
+                        content = request('GET', subscriptions_path, token=reader)
+                        subscribed_here = 'smoke' in content.get('rooms', {}).get(sticker_room, {})
+                        print('Smoke pack is subscribed.' if subscribed_here else 'Smoke pack is unsubscribed.')
                     elif command == 'swap':
                         orders.reverse()
                         for path, order in zip(tag_paths, orders):
