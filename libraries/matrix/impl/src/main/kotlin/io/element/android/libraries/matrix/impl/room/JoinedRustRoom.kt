@@ -141,7 +141,7 @@ class JoinedRustRoom(
     override suspend fun availableStickerPacks(): Result<List<StickerPack>> = withContext(roomDispatcher) {
         runCatchingExceptions {
             innerRoom.availableImagePacks(innerSpaceService).mapNotNull { pack ->
-                if (!pack.isStickerPack) return@mapNotNull null
+                if (!pack.isStickerPack || pack.images.isEmpty()) return@mapNotNull null
                 StickerPack(
                     roomId = RoomId(pack.roomId),
                     stateKey = pack.stateKey,

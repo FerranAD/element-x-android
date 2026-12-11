@@ -58,4 +58,17 @@ class StickerPackDocumentTest {
             StickerPackDocument.forRoomPublication(pack.copy(stickers = listOf(local)))
         }
     }
+
+    @Test
+    fun `room pack export replaces legacy shortcodes with valid unique keys`() {
+        val matrix = PackSticker("legacy: wave", "A wave", "mxc://example.org/sticker", null)
+        val second = matrix.copy(shortcode = "sticker_1", url = "mxc://example.org/second")
+        val pack = PersonalStickerPack("00000000-0000-0000-0000-000000000010", "Greetings", listOf(matrix, second))
+        val (key, content) = StickerPackDocument.forRoomPublication(pack)
+        assertThat(StickerPackDocument.isPublishedRoomPack(key)).isTrue()
+        assertThat(StickerPackDocument.isPublishedRoomPack("element-x-enhanced-other")).isFalse()
+        assertThat(StickerPackDocument.read(content.byteInputStream()).stickers.map { it.shortcode })
+            .containsExactly("sticker_1", "sticker_2_1")
+            .inOrder()
+    }
 }

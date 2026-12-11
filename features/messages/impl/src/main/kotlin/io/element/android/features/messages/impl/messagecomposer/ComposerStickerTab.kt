@@ -217,7 +217,8 @@ private fun StickerPackGrid(state: MessageComposerState, sharedPacks: List<Stick
                             style = ElementTheme.typography.fontBodySmRegular,
                         )
                     }
-                    pack.attribution?.let { Text(it, style = ElementTheme.typography.fontBodySmRegular) }
+                    RemovePublishedStickerPackControl(pack, state)
+                pack.attribution?.let { Text(it, style = ElementTheme.typography.fontBodySmRegular) }
                     if (state.canChangeStickerPackSubscriptions) {
                         TextButton(
                             onClick = { state.eventSink(MessageComposerEvent.ToggleStickerPackSubscription(pack)) },
@@ -235,6 +236,32 @@ private fun StickerPackGrid(state: MessageComposerState, sharedPacks: List<Stick
             }
             stickerItems(pack.stickers, state, onPreview)
         }
+    }
+}
+
+@Composable
+private fun RemovePublishedStickerPackControl(pack: StickerPack, state: MessageComposerState) {
+    if (!state.canPublishPersonalStickerPacks || pack.roomId != state.stickerRoomId || !StickerPackDocument.isPublishedRoomPack(pack.stateKey)) return
+    var confirming by rememberSaveable(pack.stateKey) { mutableStateOf(false) }
+    val label = stringResource(R.string.screen_room_remove_published_sticker_pack)
+    TextButton(onClick = { confirming = true }, enabled = !state.isPublishingPersonalStickerPack) { Text(label) }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(label) },
+            text = { Text(stringResource(R.string.screen_room_remove_published_sticker_pack_description)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = false
+                    state.eventSink(MessageComposerEvent.RemovePublishedStickerPack(pack))
+                }, enabled = !state.isPublishingPersonalStickerPack) {
+                    Text(stringResource(CommonStrings.action_remove))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(CommonStrings.action_cancel)) }
+            },
+        )
     }
 }
 

@@ -20,6 +20,14 @@ import java.io.InputStream
 internal object StickerPackDocument {
     private const val MAX_BYTES = 512 * 1024
     private val mediaUri = Regex("""mxc://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:]+\])(?::[0-9]+)?/[A-Za-z0-9_-]+""")
+    private const val ROOM_KEY_PREFIX = "element-x-enhanced-"
+    private val packId = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    private val shortcodeGrammar = Regex("[A-Za-z0-9_-]{1,100}")
+    const val EMPTY_ROOM_PACK = """{"images":{}}"""
+
+    fun isPublishedRoomPack(stateKey: String): Boolean =
+        stateKey.startsWith(ROOM_KEY_PREFIX) && packId.matches(stateKey.removePrefix(ROOM_KEY_PREFIX))
+
     private val stickerUsage = JsonArray(listOf(JsonPrimitive("sticker")))
 
     fun read(input: InputStream): PersonalStickerPack {
@@ -54,13 +62,13 @@ internal object StickerPackDocument {
     }
 
     fun forRoomPublication(pack: PersonalStickerPack): Pair<String, String> {
-        require(pack.id.matches(Regex("[0-9a-f-]{36}")))
+        require(packId.matches(pack.id))
         val stickers = pack.stickers.filter { mediaUri.matches(it.url) }
         require(stickers.isNotEmpty())
         val content = encode(pack.copy(stickers = stickers))
         // Leave capacity for the event envelope and signatures within the Matrix event size limit.
         require(content.encodeToByteArray().size <= 48 * 1024)
-        return "element-x-enhanced-${pack.id}" to content
+        return "$ROOM_KEY_PREFIX${pack.id}" to content
     }
 
     fun encode(pack: PersonalStickerPack): String = buildJsonObject {
@@ -71,7 +79,7 @@ internal object StickerPackDocument {
         put("images", buildJsonObject {
             val used = mutableSetOf<String>()
             pack.stickers.filter { it.url.startsWith("mxc://") }.forEachIndexed { index, sticker ->
-                var key = sticker.shortcode.ifBlank { "sticker_${index + 1}" }
+                var key = sticker.shortcode.takeIf(shortcodeGrammar::matches) ?: "sticker_${index + 1}"
                 var suffix = 1
                 while (!used.add(key)) key = "sticker_${index + 1}_${suffix++}"
                 put(key, buildJsonObject {

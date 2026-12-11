@@ -47,4 +47,8 @@
     <string name="screen_room_publish_sticker_pack_visibility">The pack name, sticker descriptions and Matrix media references will be visible to room members and homeservers. This replaces any version you previously published from this personal pack. Images stored only on this device are excluded.</string>
     <string name="screen_room_publish_sticker_pack_success">Sticker pack published</string>
     <string name="screen_room_publish_sticker_pack_failed">Couldn’t publish the sticker pack</string>
+    <string name="screen_room_remove_published_sticker_pack">Remove pack from this room</string>
+    <string name="screen_room_remove_published_sticker_pack_description">This clears the current room pack. Earlier messages and the personal pack on your device are kept.</string>
+    <string name="screen_room_remove_published_sticker_pack_success">Room sticker pack removed</string>
+    <string name="screen_room_remove_published_sticker_pack_failed">Couldn’t remove the room sticker pack</string>
 </resources>

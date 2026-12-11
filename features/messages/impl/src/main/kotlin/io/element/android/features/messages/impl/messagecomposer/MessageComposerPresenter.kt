@@ -457,6 +457,7 @@ class MessageComposerPresenter(
                         }
                     }
                 }
+                is MessageComposerEvent.RemovePublishedStickerPack,
                 is MessageComposerEvent.PublishPersonalStickerPack -> {
                     if (showEmojiPicker && canPublishPersonalStickerPacks && !isPublishingPersonalStickerPack) {
                         isPublishingPersonalStickerPack = true
@@ -464,12 +465,28 @@ class MessageComposerPresenter(
                             try {
                                 runCatchingExceptions {
                                     check(room.info().isEncrypted == false)
-                                    val pack = personalStickerPacks.first { it.id == event.packId }
-                                    val (key, content) = StickerPackDocument.forRoomPublication(pack)
-                                    room.publishStickerPack(key, content).getOrThrow()
-                                    snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_publish_sticker_pack_success))
+                                    if (event is MessageComposerEvent.RemovePublishedStickerPack) {
+                                        val pack = event.pack
+                                        check(pack.roomId == room.roomId && StickerPackDocument.isPublishedRoomPack(pack.stateKey))
+                                        room.publishStickerPack(pack.stateKey, StickerPackDocument.EMPTY_ROOM_PACK).getOrThrow()
+                                        val current = (stickerPacks as? AsyncAction.Success)?.data
+                                        if (current != null) {
+                                            stickerPacks = AsyncAction.Success(current.filterNot { it.roomId == pack.roomId && it.stateKey == pack.stateKey })
+                                        }
+                                        snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_remove_published_sticker_pack_success))
+                                    } else if (event is MessageComposerEvent.PublishPersonalStickerPack) {
+                                        val pack = personalStickerPacks.first { it.id == event.packId }
+                                        val (key, content) = StickerPackDocument.forRoomPublication(pack)
+                                        room.publishStickerPack(key, content).getOrThrow()
+                                        snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_publish_sticker_pack_success))
+                                    }
                                 }.onFailure {
-                                    snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_publish_sticker_pack_failed))
+                                    val error = if (event is MessageComposerEvent.RemovePublishedStickerPack) {
+                                        R.string.screen_room_remove_published_sticker_pack_failed
+                                    } else {
+                                        R.string.screen_room_publish_sticker_pack_failed
+                                    }
+                                    snackbarDispatcher.post(SnackbarMessage(error))
                                 }
                             } finally {
                                 isPublishingPersonalStickerPack = false
@@ -730,6 +747,7 @@ class MessageComposerPresenter(
             personalStickerPacks = personalStickerPacks,
             receivedStickerToSave = receivedStickerToSave,
             canChoosePrivateStickerImage = roomInfo.isEncrypted == true,
+            stickerRoomId = room.roomId,
             canPublishPersonalStickerPacks = canPublishPersonalStickerPacks,
             isPublishingPersonalStickerPack = isPublishingPersonalStickerPack,
             canSendPackStickers = roomInfo.isEncrypted == false,
