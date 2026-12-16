@@ -13,6 +13,8 @@ Use a physical ARM64 device for the published APK and Obtainium checks. The loca
 
 ## Test evidence
 
+The [hosted Android smoke test](https://github.com/FerranAD/element-x-android/actions/runs/49882063698) built and installed the F-Droid debug APK on a KVM-accelerated API 36 x86_64 emulator. Android reported a successful launch in 6.160 seconds, and the accessibility tree contained nodes owned by the fork. The run started from a clean install and covered startup through the signed-out screen.
+
 The README import link decodes to the same settings as `docs/obtainium.json`. A host-side check applied those filters to the live GitHub release metadata and selected version `26.12.0` and its ARM64 APK. A synthetic `26.12.1` fixture also selected the ARM64 asset, with drafts, prereleases, and unrelated titles excluded. Obtainium installation and update behaviour still require the Android app checks above.
 
 | Area | Verified result |
