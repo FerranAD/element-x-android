@@ -13,6 +13,8 @@ Use a physical ARM64 device for the published APK and Obtainium checks. The loca
 
 ## Test evidence
 
+The README import link decodes to the same settings as `docs/obtainium.json`. A host-side check applied those filters to the live GitHub release metadata and selected version `26.12.0` and its ARM64 APK. A synthetic `26.12.1` fixture also selected the ARM64 asset, with drafts, prereleases, and unrelated titles excluded. Obtainium installation and update behaviour still require the Android app checks above.
+
 | Area | Verified result |
 | --- | --- |
 | Android build | F-Droid debug lint passed locally. The patched, debug-signed F-Droid release APK passed R8, release lint, APK signature verification and byte-for-byte comparison of its four SDK native libraries with the verified AAR. |
