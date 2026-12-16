@@ -22,6 +22,11 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleFdroidDebug
       - name: Enable KVM access
         run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Install disposable Synapse fixture dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/synapse-smoke"
+          "$RUNNER_TEMP/synapse-smoke/bin/pip" install 'matrix-synapse==1.165.0'
+          echo "$RUNNER_TEMP/synapse-smoke/bin" >> "$GITHUB_PATH"
       - name: Install and launch the fork
         uses: ReactiveCircus/android-emulator-runner@324029e2f414c084d8b15ba075288885e74aef9c # v2.34.0
         with:
@@ -29,4 +34,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash tools/test/android-launch-smoke.sh
+          script: >-
+            bash tools/test/android-launch-smoke.sh &&
+            python3 tools/matrix/smoke-room-tags.py
+            --android emulator-5554 --android-check tools/test/android-room-list-smoke.py
