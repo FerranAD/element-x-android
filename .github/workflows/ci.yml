@@ -33,4 +33,5 @@ jobs:
         run: |
           ./gradlew --no-daemon ktlintCheck :app:lintFdroidDebug :app:testFdroidDebugUnitTest \
             :features:home:impl:testDebugUnitTest :features:preferences:impl:testDebugUnitTest \
-            :features:messages:impl:testDebugUnitTest :libraries:pushproviders:unifiedpush:testDebugUnitTest
+            :features:messages:impl:testDebugUnitTest :libraries:mediaupload:impl:testDebugUnitTest \
+            :libraries:pushproviders:unifiedpush:testDebugUnitTest
