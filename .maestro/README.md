@@ -64,16 +64,9 @@ Some tips to write robust tests:
 
 ## CI
 
-The Maestro workflow runs for pull requests from the same repository and on demand once the fork has dedicated test fixtures configured.
+The fork's [Android device smoke workflow](../.github/workflows/android-device-smoke.yml) runs on demand. It builds and installs the F-Droid debug APK on an accelerated emulator and checks that the app launches and exposes its accessibility tree. Run the Maestro suite locally for the Matrix.org account flow above.
 
-- builds the `gplayDebug` APK;
-- starts an Android emulator, installs the APK and runs `.maestro/allTests.yaml` using the script `.github/workflows/scripts/maestro/maestro-local-with-screen-recording.sh`, which also records the screen and the logcat of the Rust SDK;
-- ends all the remaining sessions of the test account using `tools/mas/delete_all_sessions.py`;
-- uploads the Maestro logs and screenshots, the screen recordings and the logcat as the `test-results` artifact. In case of failure, the end of the Maestro log is also added to the summary of the run.
-
-Only one run can happen at a time, since all the runs use the same test accounts.
-
-Use a dedicated `matrix.org` test account with a room named `MyRoom`. Set the repository variables `MATRIX_MAESTRO_USERNAME` to its localpart and `MATRIX_MAESTRO_INVITEE1_MXID` and `MATRIX_MAESTRO_INVITEE2_MXID` to the two test invitees. Set `MATRIX_MAESTRO_ACCOUNT_PASSWORD` and `MATRIX_MAESTRO_ACCOUNT_RECOVERY_KEY` in GitHub Actions secrets. The suite sends messages in the test room and ends the dedicated account's sessions after the run.
+For password sign-in against a disposable Synapse server, use the [Matrix room-tag fixture](../docs/chat-organisation.md) with its Android option. It seeds the room list and enters the temporary password through ADB without printing it. The fixture and device results are tracked in the [fork validation report](../docs/fork-validation.md).
 
 ## iOS
 
