@@ -4,6 +4,7 @@
 import argparse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import islice
 import json
 from pathlib import Path
 import re
@@ -26,7 +27,7 @@ def load_catalogue(index):
             raise ValueError("Invalid or duplicate GIF ID")
         if not 1 <= len(title) <= 160 or not title.isprintable():
             raise ValueError("Invalid GIF title")
-        path = validate_media(root, f"{gif_id}.gif", MAX_GIF_BYTES)
+        path = validate_media(root, f"{gif_id}.gif", MAX_GIF_BYTES, max_side=2048)
         thumbnail_name = f"{gif_id}.thumb.gif"
         thumbnail = None
         if (root / thumbnail_name).exists():
@@ -35,7 +36,7 @@ def load_catalogue(index):
     return items
 
 
-def validate_media(root, name, max_bytes, max_side=None):
+def validate_media(root, name, max_bytes, max_side):
     path = (root / name).resolve(strict=True)
     if path.parent != root or not path.is_file() or path.stat().st_size > max_bytes:
         raise ValueError("Invalid GIF file location or size")
@@ -43,11 +44,10 @@ def validate_media(root, name, max_bytes, max_side=None):
         header = media.read(10)
     if len(header) != 10 or header[:6] not in (b"GIF87a", b"GIF89a"):
         raise ValueError("Invalid GIF header")
-    if max_side is not None:
-        width = int.from_bytes(header[6:8], "little")
-        height = int.from_bytes(header[8:10], "little")
-        if not (1 <= width <= max_side and 1 <= height <= max_side):
-            raise ValueError("GIF thumbnail dimensions exceed the limit")
+    width = int.from_bytes(header[6:8], "little")
+    height = int.from_bytes(header[8:10], "little")
+    if not (1 <= width <= max_side and 1 <= height <= max_side):
+        raise ValueError(f"{name}: GIF dimensions must be between 1 and {max_side} pixels")
     return path
 
 
@@ -80,13 +80,14 @@ def make_handler(catalogue):
             except ValueError:
                 self.send_error(HTTPStatus.BAD_REQUEST)
                 return
-            matches = [
+            matches = (
                 {"id": gif_id, "title": title, "has_thumbnail": thumbnail is not None}
                 for gif_id, (title, _, thumbnail) in catalogue.items()
                 if term in title.casefold()
-            ]
+            )
             end = offset + PAGE_SIZE
-            page = {"items": matches[offset:end], "next_cursor": str(end) if len(matches) > end else None}
+            page_items = list(islice(matches, offset, end + 1))
+            page = {"items": page_items[:PAGE_SIZE], "next_cursor": str(end) if len(page_items) > PAGE_SIZE else None}
             payload = json.dumps(page, ensure_ascii=False).encode("utf-8")
             self.send_headers("application/json", len(payload))
             self.wfile.write(payload)

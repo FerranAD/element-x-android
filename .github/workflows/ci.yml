@@ -29,8 +29,12 @@ jobs:
           gradle-cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Install Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"'
+      - name: Test the GIF catalogue
+        run: python3 -m unittest discover -s tools/gif -v
       - name: Check formatting, lint, and unit tests
         run: |
           ./gradlew --no-daemon ktlintCheck :app:lintFdroidDebug :app:testFdroidDebugUnitTest \
             :features:home:impl:testDebugUnitTest :features:preferences:impl:testDebugUnitTest \
-            :features:messages:impl:testDebugUnitTest :libraries:pushproviders:unifiedpush:testDebugUnitTest
+            :libraries:preferences:impl:testDebugUnitTest \
+            :features:messages:impl:testDebugUnitTest :libraries:mediaupload:impl:testDebugUnitTest \
+            :libraries:pushproviders:unifiedpush:testDebugUnitTest

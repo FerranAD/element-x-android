@@ -18,10 +18,13 @@ from urllib.request import Request, urlopen
 
 parser = argparse.ArgumentParser(description='Verify Matrix room tags against disposable local Synapse.')
 parser.add_argument('--android', metavar='ADB_SERIAL', help='Keep the fixture running for Android UI verification.')
+parser.add_argument('--android-check', type=Path, help='Run an Android check script with Python and pass fixture sign-in details on stdin.')
 parser.add_argument('--stickers', action='store_true', help='Seed a shared Matrix sticker pack for smoke testing.')
 parser.add_argument('--animated-sticker', action='store_true', help='Use the bundled animated GIF for the sticker smoke test.')
 parser.add_argument('--port', type=int, default=18008, help='Loopback port for the disposable homeserver.')
 options = parser.parse_args()
+if options.android_check and not options.android:
+    parser.error('--android-check requires --android')
 if not 1 <= options.port <= 65535:
     parser.error('--port must be between 1 and 65535')
 
@@ -265,6 +268,21 @@ trusted_key_servers: []
             adb = ['adb', '-s', options.android]
             subprocess.run([*adb, 'reverse', '--no-rebind', adb_port, adb_port], check=True)
             try:
+                if options.android_check:
+                    check = subprocess.run(
+                        [sys.executable, str(options.android_check), options.android],
+                        input=json.dumps({
+                            'homeserver': homeserver_url,
+                            'username': 'room-tags-smoke',
+                            'password': password,
+                        }),
+                        text=True,
+                        timeout=180,
+                    )
+                    if check.returncode:
+                        raise SystemExit('Android fixture check failed.')
+                    print('Android fixture check passed.')
+                    raise SystemExit(0)
                 print(f'Sign in at {homeserver_url} as room-tags-smoke.')
                 print('Commands: password (focus the password field first), swap, message, exit.')
                 if options.stickers or options.animated_sticker:

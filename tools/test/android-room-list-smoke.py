@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Sign in to the disposable Synapse fixture and wait for its seeded rooms."""
+
+import json
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PACKAGE = 'com.github.ferranad.elementx.debug'
+DUMP = '/data/local/tmp/fork-room-list.xml'
+
+
+def adb(serial, *args):
+    result = subprocess.run(
+        ['adb', '-s', serial, *args], capture_output=True, timeout=15,
+    )
+    if result.returncode:
+        raise RuntimeError(f'ADB {args[0]} failed')
+    return result.stdout
+
+
+def nodes(serial):
+    try:
+        # Remove the previous dump so a failed refresh cannot return stale UI.
+        adb(serial, 'shell', 'unlink', DUMP)
+    except RuntimeError:
+        pass
+    try:
+        adb(serial, 'shell', 'uiautomator', 'dump', DUMP)
+        tree = ET.fromstring(adb(serial, 'exec-out', 'cat', DUMP))
+    except (RuntimeError, ET.ParseError, subprocess.TimeoutExpired):
+        return []
+    return [node.attrib for node in tree.iter('node') if node.get('package') == PACKAGE]
+
+
+def find(elements, selector):
+    return next((
+        node for node in elements
+        if selector in (node.get('text'), node.get('content-desc'), node.get('resource-id', '').split('/')[-1])
+        and node.get('enabled') == 'true'
+    ), None)
+
+
+def tap(serial, node):
+    left, top, right, bottom = map(int, re.findall(r'\d+', node['bounds']))
+    adb(serial, 'shell', 'input', 'tap', str((left + right) // 2), str((top + bottom) // 2))
+
+
+def wait_for(serial, selector):
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        node = find(nodes(serial), selector)
+        if node is not None:
+            return node
+        time.sleep(0.5)
+    raise RuntimeError(f'Android did not show {selector}')
+
+
+def main():
+    serial = sys.argv[1]
+    fixture = json.load(sys.stdin)
+    tap(serial, wait_for(serial, 'Sign in manually'))
+    tap(serial, wait_for(serial, 'change_server-server'))
+    adb(serial, 'shell', 'input', 'keycombination', '113', '29')
+    adb(serial, 'shell', 'input', 'text', fixture['homeserver'])
+    tap(serial, wait_for(serial, 'login-continue'))
+    tap(serial, wait_for(serial, 'login-email_username'))
+    adb(serial, 'shell', 'input', 'text', fixture['username'])
+    tap(serial, wait_for(serial, 'login-password'))
+    adb(serial, 'shell', 'input', 'text', fixture['password'])
+    tap(serial, wait_for(serial, 'login-continue'))
+
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        elements = nodes(serial)
+        if all(find(elements, name) for name in ('First pin', 'Second pin', 'Normal conversation')):
+            print('Android displayed the seeded Synapse rooms after password sign-in.')
+            return
+        for label in ('Not now', 'Skip verification', 'Skip'):
+            node = find(elements, label)
+            if node is not None:
+                tap(serial, node)
+                break
+        time.sleep(0.5)
+    raise RuntimeError('Android did not display the seeded Synapse rooms')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except subprocess.TimeoutExpired:
+        # The timed-out ADB command may contain the disposable password.
+        raise SystemExit('ADB command timed out') from None

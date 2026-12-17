@@ -2,6 +2,21 @@
 
 Element X Android v26.11.1 at `3a61e4fdcd2d0ec316d33bcaad753837152119e9` is the recorded stable reference. The integrated Android identity and chat organisation changes reached `develop` at `55647a51ec`. [Baseline and toolchain](android-baseline.md)
 
+## Remaining device checks
+
+Use a physical ARM64 device for the published APK and Obtainium checks. The local VM lacks KVM, and its API 36 software emulators reported startup timeouts in both the app and Android system processes. Use a disposable Matrix account and a second client to check delivery.
+
+1. Install stable `26.12.0` through Obtainium using the README settings. Confirm Android reports `com.github.ferranad.elementx` and version code `202612000`. The downloaded ARM64 APK already passed checksum, certificate, and alignment checks. [Release procedure](fork-release.md)
+2. Verify the signed-in room list renders. In an unencrypted test room, send the animated sticker fixture from the Stickers tab. Watch it change frames in the timeline and verify the standard event from the second client. The Synapse fixture already verified the event and original media bytes. [Sticker fixture](sticker-interoperability.md#local-smoke-test)
+3. Use **Choose GIF from device** to send an animated GIF into an encrypted test room. Confirm the second client can decrypt and play it. Check that the event is encrypted and that the downloaded attachment requires its decryption key. The Android preprocessor and SDK upload tests already cover byte preservation and encrypted upload separately. [GIF support](gif-support.md)
+4. Once a second eligible stable release is available, update through Obtainium and confirm the test session stays signed in, existing encrypted messages remain readable, and local sticker packs, GIF preferences and room organisation survive the update.
+
+## Test evidence
+
+The [hosted Android smoke test](https://github.com/FerranAD/element-x-android/actions/runs/49882063698) built and installed the F-Droid debug APK on a KVM-accelerated API 36 x86_64 emulator. Android reported a successful launch in 6.160 seconds, and the accessibility tree contained nodes owned by the fork. The run started from a clean install and covered startup through the signed-out screen.
+
+The README import link decodes to the same settings as `docs/obtainium.json`. A host-side check applied those filters to the live GitHub release metadata and selected version `26.12.0` and its ARM64 APK. A synthetic `26.12.1` fixture also selected the ARM64 asset, with drafts, prereleases, and unrelated titles excluded. Obtainium installation and update behaviour still require the Android app checks above.
+
 | Area | Verified result |
 | --- | --- |
 | Android build | F-Droid debug lint passed locally. The patched, debug-signed F-Droid release APK passed R8, release lint, APK signature verification and byte-for-byte comparison of its four SDK native libraries with the verified AAR. |
@@ -51,7 +66,7 @@ On `b4a025842d`, `:app:testFdroidDebugUnitTest` and `:app:lintFdroidDebug` compl
 
 The patched SDK completed its Android ARM64 build with the `small-release-stripped` profile. The native output is AArch64 ELF64 with 16 KiB load segment alignment. It exports the image-pack subscription method and UniFFI checksum, and the generated main Kotlin binding matches the existing patched x86_64 binding. The ARM64 library SHA-256 is `fc3261aa315ff8534127d9b9af9f586b111f811ecda4daa1c615043b0001a66a`. The remaining native targets must finish before the universal AAR can be verified.
 
-Hosted release execution, production signing, two-version upgrade testing through Obtainium, GIF and remaining sticker acceptance tests, cross-homeserver account isolation, and the broader messaging, accessibility and performance checks remain open.
+Broader Android messaging, accessibility, performance and cross-homeserver account checks remain open.
 
 GitHub accepted the [release workflow dispatch](https://github.com/FerranAD/element-x-android/actions/runs/48828523983) at `b4a025842d`. Source and version validation passed. All four hosted native SDK jobs started compiling. A successful APK build, signature verification, and release asset download still need to be recorded.
 
