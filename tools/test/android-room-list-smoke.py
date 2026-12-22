@@ -90,6 +90,18 @@ def wait_for_any(serial, selectors):
             node = find(elements, selector)
             if node is not None:
                 return node
+        # Compose buttons do not always expose their test tag or accessible
+        # label through Android UIAutomator. On this sign-in screen the submit
+        # action is the only enabled android.widget.Button; exclude ImageButton
+        # navigation controls by matching the full class suffix.
+        submit_buttons = [
+            node for node in elements
+            if node.get('enabled') == 'true'
+            and node.get('clickable') == 'true'
+            and node.get('class', '').endswith('.Button')
+        ]
+        if len(submit_buttons) == 1:
+            return submit_buttons[0]
         time.sleep(0.5)
     elements = nodes(serial)
     resource_ids = sorted({
