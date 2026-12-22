@@ -76,6 +76,7 @@ def main():
     tap(serial, wait_for(serial, 'login-continue'))
     tap(serial, wait_for(serial, 'login-email_username'))
     adb(serial, 'shell', 'input', 'text', fixture['username'])
+    tap(serial, wait_for(serial, 'login-continue'))
     tap(serial, wait_for(serial, 'login-password'))
     adb(serial, 'shell', 'input', 'text', fixture['password'])
     tap(serial, wait_for(serial, 'login-continue'))
