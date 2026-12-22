@@ -55,6 +55,14 @@ def wait_for(serial, selector):
         if node is not None:
             return node
         time.sleep(0.5)
+    # Resource IDs are useful for diagnosing Compose/navigation changes and
+    # avoid printing field values, which may contain account identifiers.
+    resource_ids = sorted({
+        node.get('resource-id', '').split('/')[-1]
+        for node in nodes(serial)
+        if node.get('resource-id')
+    })
+    print(f'Visible Android resource IDs: {resource_ids}')
     raise RuntimeError(f'Android did not show {selector}')
 
 
