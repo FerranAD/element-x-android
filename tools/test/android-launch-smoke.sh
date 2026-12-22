@@ -14,17 +14,24 @@ component=$(adb shell cmd package resolve-activity --brief -a android.intent.act
 
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-launch=$(timeout 60 adb shell am start -W -n "$component" | tr -d '\r')
+launch=$(timeout 60 adb shell am start -n "$component" | tr -d '\r')
 printf '%s\n' "$launch"
-grep -Fxq 'Status: ok' <<< "$launch"
+grep -Fq 'Starting: Intent' <<< "$launch"
 
-adb shell uiautomator dump /data/local/tmp/fork-smoke.xml
-adb exec-out cat /data/local/tmp/fork-smoke.xml | python3 -c '
+ready=false
+for _ in $(seq 1 60); do
+    if adb shell uiautomator dump /data/local/tmp/fork-smoke.xml >/dev/null 2>&1 &&
+        adb exec-out cat /data/local/tmp/fork-smoke.xml | python3 -c '
 import sys
 import xml.etree.ElementTree as ET
 
 package = sys.argv[1]
 root = ET.parse(sys.stdin).getroot()
-if not any(node.get("package") == package for node in root.iter("node")):
-    sys.exit("The accessibility tree does not contain the fork UI")
-' "$package"
+sys.exit(0 if any(node.get("package") == package for node in root.iter("node")) else 1)
+' "$package"; then
+        ready=true
+        break
+    fi
+    sleep 1
+done
+[[ $ready == true ]] || { echo 'The accessibility tree did not show the fork UI within 60 seconds' >&2; exit 1; }
