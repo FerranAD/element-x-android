@@ -91,6 +91,19 @@ def wait_for_any(serial, selectors):
             if node is not None:
                 return node
         time.sleep(0.5)
+    elements = nodes(serial)
+    resource_ids = sorted({
+        node.get('resource-id', '').split('/')[-1]
+        for node in elements
+        if node.get('resource-id')
+    })
+    button_states = sorted({
+        f"{node.get('resource-id', '').split('/')[-1] or node.get('class', '').split('.')[-1]}={node.get('enabled')}"
+        for node in elements
+        if node.get('clickable') == 'true' or node.get('class', '').endswith(('Button', 'MaterialButton'))
+    })
+    print(f'Visible Android resource IDs: {resource_ids}')
+    print(f'Visible button enabled states: {button_states}')
     raise RuntimeError(f'Android did not show any of {selectors}')
 
 
