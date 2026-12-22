@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 
 PACKAGE = 'com.github.ferranad.elementx.debug'
 DUMP = '/data/local/tmp/fork-room-list.xml'
+REDACTIONS = ()
 
 
 def adb(serial, *args):
@@ -63,6 +64,21 @@ def wait_for(serial, selector):
         if node.get('resource-id')
     })
     print(f'Visible Android resource IDs: {resource_ids}')
+    if selector == 'login-email_username' and 'dialog-positive' in resource_ids:
+        labels = set()
+        for node in nodes(serial):
+            if 'EditText' in node.get('class', ''):
+                continue
+            label = node.get('text') or node.get('content-desc') or ''
+            for secret in REDACTIONS:
+                if secret:
+                    label = label.replace(secret, '[redacted]')
+            label = re.sub(r'https?://\S+', '[URL]', label)
+            label = re.sub(r'@[\w.+-]+:[\w.-]+', '[Matrix ID]', label)
+            label = re.sub(r'[\w.+-]+@[\w.-]+', '[email]', label)
+            if label and len(label) <= 160:
+                labels.add(label)
+        print(f'First-run dialog labels: {sorted(labels)}')
     raise RuntimeError(f'Android did not show {selector}')
 
 
@@ -79,8 +95,10 @@ def wait_for_any(serial, selectors):
 
 
 def main():
+    global REDACTIONS
     serial = sys.argv[1]
     fixture = json.load(sys.stdin)
+    REDACTIONS = tuple(fixture.values())
     tap(serial, wait_for(serial, 'Sign in manually'))
     tap(serial, wait_for(serial, 'change_server-server'))
     adb(serial, 'shell', 'input', 'keycombination', '113', '29')
