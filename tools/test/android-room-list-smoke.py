@@ -64,6 +64,23 @@ def wait_for(serial, selector):
         if node.get('resource-id')
     })
     print(f'Visible Android resource IDs: {resource_ids}')
+    # Keep diagnostics structural: labels and field values may contain user
+    # identifiers, homeserver URLs, or other account-specific data.
+    elements = nodes(serial)
+    visible_controls = sorted({
+        (
+            node.get('resource-id', '').split('/')[-1] or node.get('class', '').split('.')[-1],
+            node.get('class', '').split('.')[-1],
+            node.get('enabled'),
+            node.get('clickable'),
+            node.get('focused'),
+        )
+        for node in elements
+        if node.get('clickable') == 'true'
+        or node.get('focused') == 'true'
+        or node.get('class', '').endswith(('EditText', 'Button', 'TextField'))
+    })
+    print(f'Visible control structure (id, class, enabled, clickable, focused): {visible_controls}')
     if selector == 'login-email_username' and 'dialog-positive' in resource_ids:
         labels = set()
         for node in nodes(serial):
