@@ -66,6 +66,18 @@ def wait_for(serial, selector):
     raise RuntimeError(f'Android did not show {selector}')
 
 
+def wait_for_any(serial, selectors):
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        elements = nodes(serial)
+        for selector in selectors:
+            node = find(elements, selector)
+            if node is not None:
+                return node
+        time.sleep(0.5)
+    raise RuntimeError(f'Android did not show any of {selectors}')
+
+
 def main():
     serial = sys.argv[1]
     fixture = json.load(sys.stdin)
@@ -81,7 +93,7 @@ def main():
     adb(serial, 'shell', 'input', 'keyevent', 'KEYCODE_ENTER')
     tap(serial, wait_for(serial, 'login-password'))
     adb(serial, 'shell', 'input', 'text', fixture['password'])
-    tap(serial, wait_for(serial, 'login-continue'))
+    tap(serial, wait_for_any(serial, ('login-continue', 'Sign in', 'Continue')))
 
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
