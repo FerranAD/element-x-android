@@ -81,6 +81,20 @@ def wait_for(serial, selector):
         or node.get('class', '').endswith(('EditText', 'Button', 'TextField'))
     })
     print(f'Visible control structure (id, class, enabled, clickable, focused): {visible_controls}')
+    safe_labels = set()
+    for node in elements:
+        if 'EditText' in node.get('class', ''):
+            continue
+        label = node.get('text') or node.get('content-desc') or ''
+        for secret in REDACTIONS:
+            if secret:
+                label = label.replace(secret, '[redacted]')
+        label = re.sub(r'https?://\S+', '[URL]', label)
+        label = re.sub(r'@[\w.+-]+:[\w.-]+', '[Matrix ID]', label)
+        label = re.sub(r'[\w.+-]+@[\w.-]+', '[email]', label)
+        if label and len(label) <= 160:
+            safe_labels.add(label)
+    print(f'Visible non-input labels after redaction: {sorted(safe_labels)}')
     if selector == 'login-email_username' and 'dialog-positive' in resource_ids:
         labels = set()
         for node in nodes(serial):
