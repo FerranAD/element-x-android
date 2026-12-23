@@ -140,6 +140,18 @@ def main():
         if all(find(elements, name) for name in ('First pin', 'Second pin', 'Normal conversation')):
             print('Android displayed the seeded Synapse rooms after password sign-in.')
             return
+        # F-Droid builds have no default push distributor. Dismiss this known
+        # first-run warning so it cannot cover the seeded room list.
+        notification_warning = any(
+            'No distributors available.' in (node.get('text') or node.get('content-desc') or '')
+            for node in elements
+        )
+        if notification_warning:
+            node = find(elements, 'OK')
+            if node is not None:
+                tap(serial, node)
+                time.sleep(0.5)
+                continue
         for label in ('Not now', 'Skip verification', 'Skip'):
             node = find(elements, label)
             if node is not None:
