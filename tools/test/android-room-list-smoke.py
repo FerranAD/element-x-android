@@ -166,7 +166,9 @@ def main():
     adb(serial, 'shell', 'input', 'keyevent', 'KEYCODE_ENTER')
     tap(serial, wait_for(serial, 'login-password'))
     adb(serial, 'shell', 'input', 'text', fixture['password'])
-    tap(serial, wait_for_any(serial, ('login-continue', 'Sign in', 'Continue')))
+    # The password field wires IME Done directly to submit. Trigger it first;
+    # the Compose button may be reported enabled but non-clickable by UIAutomator.
+    adb(serial, 'shell', 'input', 'keyevent', 'KEYCODE_ENTER')
 
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
