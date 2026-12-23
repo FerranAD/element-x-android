@@ -166,9 +166,9 @@ def main():
     adb(serial, 'shell', 'input', 'keyevent', 'KEYCODE_ENTER')
     tap(serial, wait_for(serial, 'login-password'))
     adb(serial, 'shell', 'input', 'text', fixture['password'])
-    # The password field wires IME Done directly to submit. Trigger it first;
-    # the Compose button may be reported enabled but non-clickable by UIAutomator.
-    adb(serial, 'shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+    # The shared Enter-to-next modifier can consume Enter before IME Done.
+    # Tap the explicitly tagged submit control so the form actually submits.
+    tap(serial, wait_for(serial, 'login-continue'))
 
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
