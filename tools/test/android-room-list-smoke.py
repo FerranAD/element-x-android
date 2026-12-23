@@ -167,7 +167,7 @@ def main():
                 tap(serial, node)
                 time.sleep(0.5)
                 continue
-        for label in ('Not now', 'Skip verification', 'Skip'):
+        for label in ('Not now', 'Skip verification', 'Skip', 'Close'):
             node = find(elements, label)
             if node is not None:
                 tap(serial, node)
