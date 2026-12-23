@@ -23,17 +23,32 @@ def adb(serial, *args):
 
 
 def nodes(serial):
-    try:
-        # Remove the previous dump so a failed refresh cannot return stale UI.
-        adb(serial, 'shell', 'unlink', DUMP)
-    except RuntimeError:
-        pass
-    try:
-        adb(serial, 'shell', 'uiautomator', 'dump', DUMP)
-        tree = ET.fromstring(adb(serial, 'exec-out', 'cat', DUMP))
-    except (RuntimeError, ET.ParseError, subprocess.TimeoutExpired):
-        return []
-    return [node.attrib for node in tree.iter('node') if node.get('package') == PACKAGE]
+    for attempt in range(2):
+        try:
+            # Remove the previous dump so a failed refresh cannot return stale UI.
+            adb(serial, 'shell', 'unlink', DUMP)
+        except RuntimeError:
+            pass
+        try:
+            adb(serial, 'shell', 'uiautomator', 'dump', DUMP)
+            tree = ET.fromstring(adb(serial, 'exec-out', 'cat', DUMP))
+            return [node.attrib for node in tree.iter('node') if node.get('package') == PACKAGE]
+        except (RuntimeError, ET.ParseError, subprocess.TimeoutExpired):
+            if attempt == 0:
+                # Hosted emulators can briefly report offline while ADB restarts.
+                # Wait once for the device instead of treating that as an empty UI.
+                try:
+                    subprocess.run(
+                        ['adb', '-s', serial, 'wait-for-device'],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=8,
+                        check=True,
+                    )
+                except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                    pass
+                time.sleep(0.5)
+    return []
 
 
 def find(elements, selector):
