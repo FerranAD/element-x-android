@@ -130,8 +130,8 @@ def main():
     adb(serial, 'shell', 'input', 'keyevent', '61')
     tap(serial, wait_for(serial, 'login-password'))
     adb(serial, 'shell', 'input', 'text', fixture['password'])
-    # The shared Enter-to-next modifier can consume Enter before IME Done.
-    # Tap the explicitly tagged submit control so the form actually submits.
+    # Hide the keyboard so the footer submit button is exposed to UIAutomator.
+    adb(serial, 'shell', 'input', 'keyevent', '4')
     tap(serial, wait_for(serial, 'login-continue'))
 
     deadline = time.monotonic() + 60
