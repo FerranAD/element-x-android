@@ -161,6 +161,20 @@ def main():
         or node.get('class', '').endswith(('EditText', 'Button', 'TextField'))
     })
     print(f'Visible post-login control structure (id, class, enabled, clickable, focused): {visible_controls}')
+    safe_labels = set()
+    for node in elements:
+        if 'EditText' in node.get('class', ''):
+            continue
+        label = node.get('text') or node.get('content-desc') or ''
+        for secret in REDACTIONS:
+            if secret:
+                label = label.replace(secret, '[redacted]')
+        label = re.sub(r'https?://\S+', '[URL]', label)
+        label = re.sub(r'@[\w.+-]+:[\w.-]+', '[Matrix ID]', label)
+        label = re.sub(r'[\w.+-]+@[\w.-]+', '[email]', label)
+        if label and len(label) <= 160:
+            safe_labels.add(label)
+    print(f'Visible post-login labels after redaction: {sorted(safe_labels)}')
     raise RuntimeError('Android did not display the seeded Synapse rooms')
 
 

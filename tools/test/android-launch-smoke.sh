@@ -26,7 +26,10 @@ import sys
 import xml.etree.ElementTree as ET
 
 package = sys.argv[1]
-root = ET.parse(sys.stdin).getroot()
+try:
+    root = ET.parse(sys.stdin).getroot()
+except ET.ParseError:
+    sys.exit(1)
 sys.exit(0 if any(node.get("package") == package for node in root.iter("node")) else 1)
 ' "$package"; then
         ready=true
