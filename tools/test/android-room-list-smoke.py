@@ -134,6 +134,15 @@ def wait_for_any(serial, selectors):
             return submit_buttons[0]
         time.sleep(0.5)
     elements = nodes(serial)
+    # The final dump can catch a button that appeared just as the polling
+    # deadline expired. Apply the same conservative fallback before failing.
+    submit_buttons = [
+        node for node in elements
+        if node.get('enabled') == 'true'
+        and node.get('class', '').split('.')[-1] == 'Button'
+    ]
+    if len(submit_buttons) == 1:
+        return submit_buttons[0]
     resource_ids = sorted({
         node.get('resource-id', '').split('/')[-1]
         for node in elements
