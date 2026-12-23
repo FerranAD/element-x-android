@@ -44,29 +44,6 @@ def find(elements, selector):
     ), None)
 
 
-def submit_button(elements):
-    candidates = [
-        node for node in elements
-        if node.get('enabled') == 'true'
-        and node.get('class', '').split('.')[-1] == 'Button'
-        and node.get('visible-to-user', 'true') == 'true'
-    ]
-    if len(candidates) == 1:
-        return candidates[0]
-    # Compose may expose nested Button nodes for one action. Prefer a uniquely
-    # largest visible button: the form submit action spans the available row.
-    ranked = []
-    for node in candidates:
-        coordinates = list(map(int, re.findall(r'\d+', node.get('bounds', ''))))
-        if len(coordinates) == 4:
-            left, top, right, bottom = coordinates
-            ranked.append(((right - left) * (bottom - top), node))
-    ranked.sort(key=lambda item: item[0], reverse=True)
-    if ranked and (len(ranked) == 1 or ranked[0][0] > ranked[1][0]):
-        return ranked[0][1]
-    return None
-
-
 def tap(serial, node):
     left, top, right, bottom = map(int, re.findall(r'\d+', node['bounds']))
     adb(serial, 'shell', 'input', 'tap', str((left + right) // 2), str((top + bottom) // 2))
@@ -136,64 +113,6 @@ def wait_for(serial, selector):
     raise RuntimeError(f'Android did not show {selector}')
 
 
-def wait_for_any(serial, selectors):
-    deadline = time.monotonic() + 25
-    while time.monotonic() < deadline:
-        elements = nodes(serial)
-        for selector in selectors:
-            node = find(elements, selector)
-            if node is not None:
-                return node
-        # Compose buttons do not always expose their test tag or accessible
-        # label through Android UIAutomator. The button node can also report
-        # clickable=false while its bounds remain tappable, so select only by
-        # the enabled Button class and require an unambiguous single match.
-        button = submit_button(elements)
-        if button is not None:
-            return button
-        time.sleep(0.5)
-    elements = nodes(serial)
-    # The final dump can catch a button that appeared just as the polling
-    # deadline expired. Apply the same conservative fallback before failing.
-    button = submit_button(elements)
-    if button is not None:
-        return button
-    resource_ids = sorted({
-        node.get('resource-id', '').split('/')[-1]
-        for node in elements
-        if node.get('resource-id')
-    })
-    button_states = sorted({
-        f"{node.get('resource-id', '').split('/')[-1] or node.get('class', '').split('.')[-1]}={node.get('enabled')}"
-        for node in elements
-        if node.get('clickable') == 'true' or node.get('class', '').endswith(('Button', 'MaterialButton'))
-    })
-    print(f'Visible Android resource IDs: {resource_ids}')
-    print(f'Visible button enabled states: {button_states}')
-    button_count = sum(
-        1 for node in elements
-        if node.get('enabled') == 'true'
-        and node.get('class', '').split('.')[-1] == 'Button'
-        and node.get('visible-to-user', 'true') == 'true'
-    )
-    print(f'Visible enabled Button candidate count: {button_count}')
-    visible_controls = sorted({
-        (
-            node.get('resource-id', '').split('/')[-1] or node.get('class', '').split('.')[-1],
-            node.get('class', '').split('.')[-1],
-            node.get('enabled'),
-            node.get('clickable'),
-            node.get('focused'),
-        )
-        for node in elements
-        if node.get('clickable') == 'true'
-        or node.get('focused') == 'true'
-        or node.get('class', '').endswith(('EditText', 'Button', 'TextField'))
-    })
-    print(f'Visible control structure (id, class, enabled, clickable, focused): {visible_controls}')
-    raise RuntimeError(f'Android did not show any of {selectors}')
-
-
 def main():
     global REDACTIONS
     serial = sys.argv[1]
@@ -206,10 +125,8 @@ def main():
     tap(serial, wait_for(serial, 'login-continue'))
     tap(serial, wait_for(serial, 'login-email_username'))
     adb(serial, 'shell', 'input', 'text', fixture['username'])
-    # Continue may be temporarily absent from UIAutomator during recomposition.
-    # Use the tagged action when exposed, or the helper's unambiguous single
-    # enabled Button fallback; Enter is not reliable for this transition.
-    tap(serial, wait_for_any(serial, ('login-continue',)))
+    # Username and password share the same screen. Focus the password field
+    # directly instead of submitting an incomplete form or guessing a button.
     tap(serial, wait_for(serial, 'login-password'))
     adb(serial, 'shell', 'input', 'text', fixture['password'])
     # The shared Enter-to-next modifier can consume Enter before IME Done.
