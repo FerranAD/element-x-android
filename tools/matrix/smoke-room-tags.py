@@ -273,7 +273,10 @@ trusted_key_servers: []
                         [sys.executable, str(options.android_check), options.android],
                         input=json.dumps({
                             'homeserver': homeserver_url,
-                            'username': 'room-tags-smoke',
+                            # Element's password form accepts a Matrix user ID.
+                            # Use the exact identifier returned by Synapse rather
+                            # than relying on localpart resolution for the test.
+                            'username': user,
                             'password': password,
                         }),
                         text=True,
