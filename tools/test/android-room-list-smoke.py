@@ -44,6 +44,29 @@ def find(elements, selector):
     ), None)
 
 
+def submit_button(elements):
+    candidates = [
+        node for node in elements
+        if node.get('enabled') == 'true'
+        and node.get('class', '').split('.')[-1] == 'Button'
+        and node.get('visible-to-user', 'true') == 'true'
+    ]
+    if len(candidates) == 1:
+        return candidates[0]
+    # Compose may expose nested Button nodes for one action. Prefer a uniquely
+    # largest visible button: the form submit action spans the available row.
+    ranked = []
+    for node in candidates:
+        coordinates = list(map(int, re.findall(r'\d+', node.get('bounds', ''))))
+        if len(coordinates) == 4:
+            left, top, right, bottom = coordinates
+            ranked.append(((right - left) * (bottom - top), node))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    if ranked and (len(ranked) == 1 or ranked[0][0] > ranked[1][0]):
+        return ranked[0][1]
+    return None
+
+
 def tap(serial, node):
     left, top, right, bottom = map(int, re.findall(r'\d+', node['bounds']))
     adb(serial, 'shell', 'input', 'tap', str((left + right) // 2), str((top + bottom) // 2))
@@ -125,24 +148,16 @@ def wait_for_any(serial, selectors):
         # label through Android UIAutomator. The button node can also report
         # clickable=false while its bounds remain tappable, so select only by
         # the enabled Button class and require an unambiguous single match.
-        submit_buttons = [
-            node for node in elements
-            if node.get('enabled') == 'true'
-            and node.get('class', '').split('.')[-1] == 'Button'
-        ]
-        if len(submit_buttons) == 1:
-            return submit_buttons[0]
+        button = submit_button(elements)
+        if button is not None:
+            return button
         time.sleep(0.5)
     elements = nodes(serial)
     # The final dump can catch a button that appeared just as the polling
     # deadline expired. Apply the same conservative fallback before failing.
-    submit_buttons = [
-        node for node in elements
-        if node.get('enabled') == 'true'
-        and node.get('class', '').split('.')[-1] == 'Button'
-    ]
-    if len(submit_buttons) == 1:
-        return submit_buttons[0]
+    button = submit_button(elements)
+    if button is not None:
+        return button
     resource_ids = sorted({
         node.get('resource-id', '').split('/')[-1]
         for node in elements
@@ -155,6 +170,13 @@ def wait_for_any(serial, selectors):
     })
     print(f'Visible Android resource IDs: {resource_ids}')
     print(f'Visible button enabled states: {button_states}')
+    button_count = sum(
+        1 for node in elements
+        if node.get('enabled') == 'true'
+        and node.get('class', '').split('.')[-1] == 'Button'
+        and node.get('visible-to-user', 'true') == 'true'
+    )
+    print(f'Visible enabled Button candidate count: {button_count}')
     visible_controls = sorted({
         (
             node.get('resource-id', '').split('/')[-1] or node.get('class', '').split('.')[-1],
