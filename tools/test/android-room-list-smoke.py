@@ -114,7 +114,7 @@ def wait_for_any(serial, selectors):
         submit_buttons = [
             node for node in elements
             if node.get('enabled') == 'true'
-            and node.get('class', '').endswith('.Button')
+            and node.get('class', '').split('.')[-1] == 'Button'
         ]
         if len(submit_buttons) == 1:
             return submit_buttons[0]
