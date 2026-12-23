@@ -175,9 +175,10 @@ def main():
     tap(serial, wait_for(serial, 'login-continue'))
     tap(serial, wait_for(serial, 'login-email_username'))
     adb(serial, 'shell', 'input', 'text', fixture['username'])
-    # The username form exposes IME Next even when the Continue action is
-    # temporarily absent from the accessibility tree during recomposition.
-    adb(serial, 'shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+    # Continue may be temporarily absent from UIAutomator during recomposition.
+    # Use the tagged action when exposed, or the helper's unambiguous single
+    # enabled Button fallback; Enter is not reliable for this transition.
+    tap(serial, wait_for_any(serial, ('login-continue',)))
     tap(serial, wait_for(serial, 'login-password'))
     adb(serial, 'shell', 'input', 'text', fixture['password'])
     # The shared Enter-to-next modifier can consume Enter before IME Done.
