@@ -125,8 +125,9 @@ def main():
     tap(serial, wait_for(serial, 'login-continue'))
     tap(serial, wait_for(serial, 'login-email_username'))
     adb(serial, 'shell', 'input', 'text', fixture['username'])
-    # Username and password share the same screen. Focus the password field
-    # directly instead of submitting an incomplete form or guessing a button.
+    # The password field is below the visible username field. The login form
+    # handles Tab by moving focus to the next field and bringing it into view.
+    adb(serial, 'shell', 'input', 'keyevent', '61')
     tap(serial, wait_for(serial, 'login-password'))
     adb(serial, 'shell', 'input', 'text', fixture['password'])
     # The shared Enter-to-next modifier can consume Enter before IME Done.
