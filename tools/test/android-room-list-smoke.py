@@ -182,6 +182,21 @@ def main():
                 tap(serial, node)
                 break
         time.sleep(0.5)
+    elements = nodes(serial)
+    visible_controls = sorted({
+        (
+            node.get('resource-id', '').split('/')[-1] or node.get('class', '').split('.')[-1],
+            node.get('class', '').split('.')[-1],
+            node.get('enabled'),
+            node.get('clickable'),
+            node.get('focused'),
+        )
+        for node in elements
+        if node.get('clickable') == 'true'
+        or node.get('focused') == 'true'
+        or node.get('class', '').endswith(('EditText', 'Button', 'TextField'))
+    })
+    print(f'Visible post-login control structure (id, class, enabled, clickable, focused): {visible_controls}')
     raise RuntimeError('Android did not display the seeded Synapse rooms')
 
 
