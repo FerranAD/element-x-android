@@ -51,7 +51,7 @@ jobs:
       - name: Install disposable Synapse fixture dependency
         run: |
           python3 -m venv "$RUNNER_TEMP/synapse-smoke"
-          "$RUNNER_TEMP/synapse-smoke/bin/pip" install 'matrix-synapse==1.165.0' 'Pillow==13.0.0'
+          "$RUNNER_TEMP/synapse-smoke/bin/pip" install 'matrix-synapse==1.165.0' 'Pillow==13.0.0' 'matrix-nio[e2e]==0.25.2'
           echo "$RUNNER_TEMP/synapse-smoke/bin" >> "$GITHUB_PATH"
       - name: Install and launch the fork
         uses: ReactiveCircus/android-emulator-runner@324029e2f414c084d8b15ba075288885e74aef9c # v2.34.0

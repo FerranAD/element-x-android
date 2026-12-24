@@ -337,6 +337,14 @@ trusted_key_servers: []
                 'password': secrets.token_hex(16),
                 'auth': {'type': 'm.login.dummy'},
             })
+            if check_picker and options.animated_sticker:
+                import asyncio
+                from gif_recipient import prepare_recipient, verify_recipient
+
+                encrypted_path = f'/v3/rooms/{quote_segment(encrypted_room)}'
+                request('POST', f'{encrypted_path}/invite', {'user_id': sender['user_id']}, writer)
+                request('POST', f'{encrypted_path}/join', {}, sender['access_token'])
+                recipient = asyncio.run(prepare_recipient(homeserver_url, sender, encrypted_room))
             quiet_room_path = f'/v3/rooms/{quote_segment(rooms[2])}'
             request('POST', f'{quiet_room_path}/invite', {'user_id': sender['user_id']}, writer)
             request('POST', f'{quiet_room_path}/join', {}, sender['access_token'])
@@ -375,6 +383,14 @@ trusted_key_servers: []
                         print('Second device verified the Android m.sticker event, media URI and image metadata.')
                     if options.animated_sticker:
                         verify_encrypted_send(encrypted_room, checkpoint, reader)
+
+                        def download_gif(media_id, token):
+                            media = Request(f'{base}/v1/media/download/localhost/{media_id}',
+                                            headers={'Authorization': f'Bearer {token}'})
+                            with urlopen(media, timeout=12) as result:
+                                return result.read(len(image) + 1)
+
+                        asyncio.run(verify_recipient(recipient, encrypted_room, user, image, download_gif))
                     print('Android fixture check passed.')
                     raise SystemExit(0)
                 print(f'Sign in at {homeserver_url} as room-tags-smoke.')
