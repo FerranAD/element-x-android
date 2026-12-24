@@ -179,10 +179,11 @@ def main():
                 check_picker(serial, fixture['sticker_room'])
                 if fixture.get('playback') == 'gif':
                     check_playback(serial, 'm.sticker')
-                    adb(serial, 'shell', 'input', 'keyevent', '4')
-                    tap(serial, wait_for(serial, 'Second pin'))
-                    wait_for(serial, 'Add emoji')
-                    check_playback(serial, 'm.image')
+                    for room, kind in (('Second pin', 'm.image'), ('Normal conversation', 'm.image encrypted attachment')):
+                        adb(serial, 'shell', 'input', 'keyevent', '4')
+                        tap(serial, wait_for(serial, room))
+                        wait_for(serial, 'Add emoji')
+                        check_playback(serial, kind)
             return
         # F-Droid builds have no default push distributor. Dismiss this known
         # first-run warning so it cannot cover the seeded room list.

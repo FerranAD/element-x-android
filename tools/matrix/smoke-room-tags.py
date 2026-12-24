@@ -53,6 +53,39 @@ def request(method, path, body=None, token=None):
     with urlopen(Request(base + path, data=data, headers=headers, method=method), timeout=12) as result:
         return json.load(result)
 
+def seed_encrypted_attachment(room, image, info, token):
+    # Synthetic GIF only. The disposable room exposes the descriptor to Synapse
+    # to isolate attachment decryption from Megolm session negotiation.
+    from hashlib import sha256
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    def encode(data):
+        return base64.b64encode(data).decode('ascii').rstrip('=')
+
+    key = secrets.token_bytes(32)
+    iv = secrets.token_bytes(8) + bytes(8)
+    encryptor = Cipher(algorithms.AES(key), modes.CTR(iv)).encryptor()
+    ciphertext = encryptor.update(image) + encryptor.finalize()
+    upload = Request(
+        f'{homeserver_url}/_matrix/media/v3/upload',
+        data=ciphertext,
+        headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/octet-stream'},
+        method='POST',
+    )
+    with urlopen(upload, timeout=12) as result:
+        uri = json.load(result)['content_uri']
+    descriptor = {
+        'v': 'v2', 'url': uri, 'iv': encode(iv), 'hashes': {'sha256': encode(sha256(ciphertext).digest())},
+        'key': {
+            'kty': 'oct', 'alg': 'A256CTR', 'ext': True, 'key_ops': ['encrypt', 'decrypt'],
+            'k': base64.urlsafe_b64encode(key).decode('ascii').rstrip('='),
+        },
+    }
+    request('PUT', f'/v3/rooms/{quote_segment(room)}/send/m.room.message/encrypted-file', {
+        'msgtype': 'm.image', 'body': 'attachment.gif', 'info': info, 'file': descriptor,
+    }, token)
+
+
 def seed_sticker_pack(room_path, token, state_key="smoke", name="Smoke pack", body="Smoke sticker"):
     if options.animated_sticker and options.android_check:
         # Distinct flat frames let the Android check reject a frozen first frame.
@@ -275,7 +308,9 @@ trusted_key_servers: []
                 print('Synapse sticker smoke passed. The second device read the image pack, downloaded the original media, and received the sticker event.')
         if options.android:
             request('PUT', f'{tag_paths[2]}/m.lowpriority', {}, writer)
-            request('POST', '/v3/createRoom', {'name': 'Normal conversation'}, writer)
+            normal = request('POST', '/v3/createRoom', {'name': 'Normal conversation'}, writer)['room_id']
+            if check_picker and options.animated_sticker:
+                seed_encrypted_attachment(normal, image, sticker['info'], writer)
             sender = request('POST', '/v3/register', {
                 'username': 'room-tags-sender',
                 'password': secrets.token_hex(16),
