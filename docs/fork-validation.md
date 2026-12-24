@@ -13,6 +13,8 @@ Use a physical ARM64 device for the published APK and Obtainium checks. The loca
 
 ## Test evidence
 
+Run [Android device smoke test](https://github.com/FerranAD/element-x-android/actions/workflows/android-device-smoke.yml) on `develop` for a development APK. Download `element-x-enhanced-fdroid-debug` from the run summary as soon as `build` succeeds. The APK uses the debug application ID and cannot update a production installation. If only `launch` fails transiently, use **Re-run failed jobs** within the seven-day artifact lifetime to test the same APK again. Start a new run for source or script changes.
+
 The [hosted Android smoke test](https://github.com/FerranAD/element-x-android/actions/runs/49882063698) built and installed the F-Droid debug APK on a KVM-accelerated API 36 x86_64 emulator. Android reported a successful launch in 6.160 seconds, and the accessibility tree contained nodes owned by the fork. The run started from a clean install and covered startup through the signed-out screen.
 
 On commit `c819d61873`, hosted run [51235555209](https://github.com/FerranAD/element-x-android/actions/runs/51235555209) passed. The API 36 emulator signed in to the disposable Synapse account and displayed all three seeded rooms after dismissing the first-run recovery prompt. The two-device fixture also confirmed favourite-order and low-priority tag synchronisation, unchanged push rules, and low-priority removal. This closes the hosted seeded-room smoke check; published-APK installation, sticker playback, encrypted GIF delivery, and Obtainium installation/upgrade remain device checks.

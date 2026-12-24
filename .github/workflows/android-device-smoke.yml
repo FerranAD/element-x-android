@@ -7,13 +7,14 @@ permissions:
   contents: read
 
 jobs:
-  launch:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          lfs: true
+          # The debug build uses no LFS assets. The device fixture generates its own GIF.
+          lfs: false
           persist-credentials: false
       - uses: ./.github/actions/setup-build
       - name: Install Android build tools
@@ -28,6 +29,23 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  launch:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/test
+            tools/matrix
+      - name: Restore this run's development APK
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: element-x-enhanced-fdroid-debug
+          path: app/build/outputs/apk/fdroid/debug
       - name: Enable KVM access
         run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
       - name: Install disposable Synapse fixture dependency
