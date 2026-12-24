@@ -10,7 +10,6 @@ import xml.etree.ElementTree as ET
 
 PACKAGE = 'com.github.ferranad.elementx.debug'
 DUMP = '/data/local/tmp/fork-room-list.xml'
-REDACTIONS = ()
 
 
 def adb(serial, *args):
@@ -64,6 +63,20 @@ def tap(serial, node):
     adb(serial, 'shell', 'input', 'tap', str((left + right) // 2), str((top + bottom) // 2))
 
 
+def report_controls(elements):
+    # Compose can expose message bodies as labels and dynamic IDs. Only print
+    # constants from this fixture, never values taken from the accessibility tree.
+    known = (
+        'Sign in manually', 'change_server-server', 'login-continue', 'login-email_username',
+        'login-password', 'dialog-positive', 'OK', 'Not now', 'Skip verification', 'Skip', 'Close',
+        'First pin', 'Second pin', 'Normal conversation', 'Add emoji', 'Emoji', 'GIF',
+        'Choose GIF from device', 'Enable online GIFs', 'Stickers', 'Search stickers', 'Smoke sticker',
+    )
+    visible = [selector for selector in known if find(elements, selector)]
+    clickable = sum(node.get('clickable') == 'true' for node in elements)
+    print(f'Android controls: {len(elements)} nodes, {clickable} clickable, recognised {visible}')
+
+
 def wait_for(serial, selector):
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
@@ -71,60 +84,7 @@ def wait_for(serial, selector):
         if node is not None:
             return node
         time.sleep(0.5)
-    # Resource IDs are useful for diagnosing Compose/navigation changes and
-    # avoid printing field values, which may contain account identifiers.
-    resource_ids = sorted({
-        node.get('resource-id', '').split('/')[-1]
-        for node in nodes(serial)
-        if node.get('resource-id')
-    })
-    print(f'Visible Android resource IDs: {resource_ids}')
-    # Keep diagnostics structural: labels and field values may contain user
-    # identifiers, homeserver URLs, or other account-specific data.
-    elements = nodes(serial)
-    visible_controls = sorted({
-        (
-            node.get('resource-id', '').split('/')[-1] or node.get('class', '').split('.')[-1],
-            node.get('class', '').split('.')[-1],
-            node.get('enabled'),
-            node.get('clickable'),
-            node.get('focused'),
-        )
-        for node in elements
-        if node.get('clickable') == 'true'
-        or node.get('focused') == 'true'
-        or node.get('class', '').endswith(('EditText', 'Button', 'TextField'))
-    })
-    print(f'Visible control structure (id, class, enabled, clickable, focused): {visible_controls}')
-    safe_labels = set()
-    for node in elements:
-        if 'EditText' in node.get('class', ''):
-            continue
-        label = node.get('text') or node.get('content-desc') or ''
-        for secret in REDACTIONS:
-            if secret:
-                label = label.replace(secret, '[redacted]')
-        label = re.sub(r'https?://\S+', '[URL]', label)
-        label = re.sub(r'@[\w.+-]+:[\w.-]+', '[Matrix ID]', label)
-        label = re.sub(r'[\w.+-]+@[\w.-]+', '[email]', label)
-        if label and len(label) <= 160:
-            safe_labels.add(label)
-    print(f'Visible non-input labels after redaction: {sorted(safe_labels)}')
-    if selector == 'login-email_username' and 'dialog-positive' in resource_ids:
-        labels = set()
-        for node in nodes(serial):
-            if 'EditText' in node.get('class', ''):
-                continue
-            label = node.get('text') or node.get('content-desc') or ''
-            for secret in REDACTIONS:
-                if secret:
-                    label = label.replace(secret, '[redacted]')
-            label = re.sub(r'https?://\S+', '[URL]', label)
-            label = re.sub(r'@[\w.+-]+:[\w.-]+', '[Matrix ID]', label)
-            label = re.sub(r'[\w.+-]+@[\w.-]+', '[email]', label)
-            if label and len(label) <= 160:
-                labels.add(label)
-        print(f'First-run dialog labels: {sorted(labels)}')
+    report_controls(nodes(serial))
     raise RuntimeError(f'Android did not show {selector}')
 
 
@@ -192,10 +152,8 @@ def check_picker(serial, room):
 
 
 def main():
-    global REDACTIONS
     serial = sys.argv[1]
     fixture = json.load(sys.stdin)
-    REDACTIONS = tuple(fixture.values())
     tap(serial, wait_for(serial, 'Sign in manually'))
     tap(serial, wait_for(serial, 'change_server-server'))
     adb(serial, 'shell', 'input', 'keycombination', '113', '29')
@@ -244,35 +202,7 @@ def main():
                 tap(serial, node)
                 break
         time.sleep(0.5)
-    elements = nodes(serial)
-    visible_controls = sorted({
-        (
-            node.get('resource-id', '').split('/')[-1] or node.get('class', '').split('.')[-1],
-            node.get('class', '').split('.')[-1],
-            node.get('enabled'),
-            node.get('clickable'),
-            node.get('focused'),
-        )
-        for node in elements
-        if node.get('clickable') == 'true'
-        or node.get('focused') == 'true'
-        or node.get('class', '').endswith(('EditText', 'Button', 'TextField'))
-    })
-    print(f'Visible post-login control structure (id, class, enabled, clickable, focused): {visible_controls}')
-    safe_labels = set()
-    for node in elements:
-        if 'EditText' in node.get('class', ''):
-            continue
-        label = node.get('text') or node.get('content-desc') or ''
-        for secret in REDACTIONS:
-            if secret:
-                label = label.replace(secret, '[redacted]')
-        label = re.sub(r'https?://\S+', '[URL]', label)
-        label = re.sub(r'@[\w.+-]+:[\w.-]+', '[Matrix ID]', label)
-        label = re.sub(r'[\w.+-]+@[\w.-]+', '[email]', label)
-        if label and len(label) <= 160:
-            safe_labels.add(label)
-    print(f'Visible post-login labels after redaction: {sorted(safe_labels)}')
+    report_controls(nodes(serial))
     raise RuntimeError('Android did not display the seeded Synapse rooms')
 
 
