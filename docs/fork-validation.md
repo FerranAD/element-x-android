@@ -21,6 +21,8 @@ On commit `c819d61873`, hosted run [51235555209](https://github.com/FerranAD/ele
 
 On `8230f29d66`, [run 51547966395](https://github.com/FerranAD/element-x-android/actions/runs/51547966395) passed on the API 36 x86_64 emulator. The F-Droid debug app opened the GIF tab with online search disabled, exposed the local file control and sent a shared animated sticker from the Stickers tab. After the picker closed, the timeline showed both fixture colours and returned to the first at the same location. A second Matrix device verified the `m.sticker` event, media URI and image metadata. This test used an unencrypted room. GIF messages use a separate `m.image` rendering path.
 
+[Run 51548516654, attempt 2](https://github.com/FerranAD/element-x-android/actions/runs/51548516654/attempts/2) verified a full animation loop independently for a shared sticker and a seeded `m.image` GIF in separate rooms on API 36. The first attempt timed out before the room list appeared. The retry reused the same debug APK. This verifies incoming GIF playback only. The fixture supplied the image event, so Android upload and end-to-end encrypted sending still need separate checks.
+
 The README import link decodes to the same settings as `docs/obtainium.json`. A host-side check applied those filters to the live GitHub release metadata and selected version `26.12.0` and its ARM64 APK. A synthetic `26.12.1` fixture also selected the ARM64 asset, with drafts, prereleases, and unrelated titles excluded. Obtainium installation and update behaviour still require the Android app checks above.
 
 | Area | Verified result |
