@@ -128,7 +128,7 @@ def wait_for(serial, selector):
     raise RuntimeError(f'Android did not show {selector}')
 
 
-def check_sticker_playback(serial):
+def check_playback(serial, event_type):
     from io import BytesIO
     from PIL import Image
 
@@ -140,7 +140,7 @@ def check_sticker_playback(serial):
             break
         time.sleep(0.5)
     else:
-        raise RuntimeError('Sticker picker did not close after sending')
+        raise RuntimeError(f'Timeline unavailable for {event_type} playback')
 
     # Match a large solid area at the same coordinates across three frames.
     # Only retain grid positions. Never write the display or log pixel data.
@@ -159,10 +159,10 @@ def check_sticker_playback(serial):
             previous = matched
             transitions += 1
             if transitions == 3:
-                print('Android timeline displayed both GIF colours and looped back to the first.')
+                print(f'Android timeline displayed both GIF colours and looped back to the first for {event_type}.')
                 return
         time.sleep(0.12)
-    raise RuntimeError(f'Sticker playback did not loop. Matched {transitions} of 3 frames.')
+    raise RuntimeError(f'{event_type} playback did not loop. Matched {transitions} of 3 frames.')
 
 
 def check_picker(serial, room):
@@ -220,7 +220,11 @@ def main():
             if 'sticker_room' in fixture:
                 check_picker(serial, fixture['sticker_room'])
                 if fixture.get('playback') == 'gif':
-                    check_sticker_playback(serial)
+                    check_playback(serial, 'm.sticker')
+                    adb(serial, 'shell', 'input', 'keyevent', '4')
+                    tap(serial, wait_for(serial, 'Second pin'))
+                    wait_for(serial, 'Add emoji')
+                    check_playback(serial, 'm.image')
             return
         # F-Droid builds have no default push distributor. Dismiss this known
         # first-run warning so it cannot cover the seeded room list.

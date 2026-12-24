@@ -242,6 +242,12 @@ trusted_key_servers: []
             sticker_room = rooms[0] if check_picker else request('POST', '/v3/createRoom', {'name': 'Sticker smoke room'}, writer)['room_id']
             sticker_room_path = f'/v3/rooms/{quote_segment(sticker_room)}'
             state_path, pack, sticker, image = seed_sticker_pack(sticker_room_path, writer)
+            if check_picker and options.animated_sticker:
+                # A separate timeline prevents the sticker from satisfying the image check.
+                image_room = f'/v3/rooms/{quote_segment(rooms[1])}'
+                request('PUT', f'{image_room}/send/m.room.message/animated-image', {
+                    **sticker, 'msgtype': 'm.image', 'body': 'timeline.gif',
+                }, writer)
             assert request('GET', state_path, token=reader) == pack
             verify_room_pack_lifecycle(sticker_room_path, pack, writer)
             subscriptions_path = f'/v3/user/{quote_segment(user)}/account_data/m.image_pack.rooms'
