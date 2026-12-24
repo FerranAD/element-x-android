@@ -33,7 +33,7 @@ jobs:
       - name: Install disposable Synapse fixture dependency
         run: |
           python3 -m venv "$RUNNER_TEMP/synapse-smoke"
-          "$RUNNER_TEMP/synapse-smoke/bin/pip" install 'matrix-synapse==1.165.0'
+          "$RUNNER_TEMP/synapse-smoke/bin/pip" install 'matrix-synapse==1.165.0' 'Pillow==13.0.0'
           echo "$RUNNER_TEMP/synapse-smoke/bin" >> "$GITHUB_PATH"
       - name: Install and launch the fork
         uses: ReactiveCircus/android-emulator-runner@324029e2f414c084d8b15ba075288885e74aef9c # v2.34.0
@@ -41,7 +41,7 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
-          disable-animations: true
+          disable-animations: false
           script: >-
             bash tools/test/android-launch-smoke.sh &&
             python3 tools/matrix/smoke-room-tags.py

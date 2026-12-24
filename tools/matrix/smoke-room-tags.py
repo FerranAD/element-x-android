@@ -54,7 +54,18 @@ def request(method, path, body=None, token=None):
         return json.load(result)
 
 def seed_sticker_pack(room_path, token, state_key="smoke", name="Smoke pack", body="Smoke sticker"):
-    if options.animated_sticker:
+    if options.animated_sticker and options.android_check:
+        # Distinct flat frames let the Android check reject a frozen first frame.
+        from io import BytesIO
+        from PIL import Image
+
+        width = height = 128
+        mime_type = 'image/gif'
+        frames = [Image.new('RGB', (width, height), colour) for colour in ('#ea256b', '#19cede')]
+        with BytesIO() as output:
+            frames[0].save(output, 'GIF', save_all=True, append_images=frames[1:], duration=450, loop=0)
+            image = output.getvalue()
+    elif options.animated_sticker:
         asset = Path(__file__).resolve().parents[2] / 'libraries/mediaupload/impl/src/test/assets/animated_gif.gif'
         image = asset.read_bytes()
         if image[:6] not in (b'GIF87a', b'GIF89a'):
@@ -280,6 +291,7 @@ trusted_key_servers: []
                             # than relying on localpart resolution for the test.
                             'username': user,
                             'password': password,
+                            **({'playback': 'gif'} if options.animated_sticker else {}),
                             **({'sticker_room': 'First pin'} if check_picker else {}),
                         }),
                         text=True,

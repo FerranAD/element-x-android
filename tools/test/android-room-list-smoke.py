@@ -128,6 +128,43 @@ def wait_for(serial, selector):
     raise RuntimeError(f'Android did not show {selector}')
 
 
+def check_sticker_playback(serial):
+    from io import BytesIO
+    from PIL import Image
+
+    # Wait for the picker to close so its thumbnail cannot satisfy this check.
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        elements = nodes(serial)
+        if find(elements, 'Add emoji') and not find(elements, 'Stickers'):
+            break
+        time.sleep(0.5)
+    else:
+        raise RuntimeError('Sticker picker did not close after sending')
+
+    # Match a large solid area at the same coordinates across three frames.
+    # Only retain grid positions. Never write the display or log pixel data.
+    previous = set()
+    transitions = 0
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        expected = (234, 37, 107) if transitions % 2 == 0 else (25, 206, 222)
+        with Image.open(BytesIO(adb(serial, 'exec-out', 'screencap', '-p'))) as screen:
+            grid = screen.convert('RGB').resize((64, 96), Image.Resampling.NEAREST)
+            matched = {i for i, pixel in enumerate(grid.get_flattened_data())
+                       if all(abs(a - b) <= 6 for a, b in zip(pixel, expected))}
+        if transitions:
+            matched &= previous
+        if len(matched) >= 25:
+            previous = matched
+            transitions += 1
+            if transitions == 3:
+                print('Android timeline displayed both GIF colours and looped back to the first.')
+                return
+        time.sleep(0.12)
+    raise RuntimeError(f'Sticker playback did not loop. Matched {transitions} of 3 frames.')
+
+
 def check_picker(serial, room):
     tap(serial, wait_for(serial, room))
     tap(serial, wait_for(serial, 'Add emoji'))
@@ -182,6 +219,8 @@ def main():
             print('Android displayed the seeded Synapse rooms after password sign-in.')
             if 'sticker_room' in fixture:
                 check_picker(serial, fixture['sticker_room'])
+                if fixture.get('playback') == 'gif':
+                    check_sticker_playback(serial)
             return
         # F-Droid builds have no default push distributor. Dismiss this known
         # first-run warning so it cannot cover the seeded room list.
