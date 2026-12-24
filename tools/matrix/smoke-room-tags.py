@@ -184,6 +184,22 @@ def verify_room_pack_lifecycle(room_path, pack, writer):
     print('Room pack lifecycle passed. A second account observed publication, update, entry removal and pack removal. Synapse denied entry removal without permission.')
 
 
+def verify_encrypted_send(room, checkpoint, token):
+    for _ in range(20):
+        sync = request('GET', '/v3/sync?' + urlencode({'since': checkpoint, 'timeout': 1000}), token=token)
+        events = sync.get('rooms', {}).get('join', {}).get(room, {}).get('timeline', {}).get('events', [])
+        if any(event['type'] == 'm.room.message' for event in events):
+            raise RuntimeError('Unexpected plaintext message in encrypted fixture room')
+        for event in events:
+            if event['type'] == 'm.room.encrypted':
+                content = event['content']
+                if content.get('algorithm') == 'm.megolm.v1.aes-sha2' and content.get('ciphertext'):
+                    print('Second device observed a Megolm event after Android sent the GIF.')
+                    return
+        checkpoint = sync['next_batch']
+    raise RuntimeError('Missing encrypted event after Android GIF send')
+
+
 def received_sticker(room, checkpoint, expected, token):
     for _ in range(10):
         sync = request('GET', '/v3/sync?' + urlencode({'since': checkpoint, 'timeout': 300}), token=token)
@@ -311,6 +327,11 @@ trusted_key_servers: []
             normal = request('POST', '/v3/createRoom', {'name': 'Normal conversation'}, writer)['room_id']
             if check_picker and options.animated_sticker:
                 seed_encrypted_attachment(normal, image, sticker['info'], writer)
+                encrypted_room = request('POST', '/v3/createRoom', {
+                    'name': 'Encrypted GIF',
+                    'initial_state': [{'type': 'm.room.encryption', 'state_key': '',
+                                       'content': {'algorithm': 'm.megolm.v1.aes-sha2'}}],
+                }, writer)['room_id']
             sender = request('POST', '/v3/register', {
                 'username': 'room-tags-sender',
                 'password': secrets.token_hex(16),
@@ -321,7 +342,15 @@ trusted_key_servers: []
             request('POST', f'{quiet_room_path}/join', {}, sender['access_token'])
             adb = ['adb', '-s', options.android]
             subprocess.run([*adb, 'reverse', '--no-rebind', adb_port, adb_port], check=True)
+            target = None
             try:
+                if check_picker and options.animated_sticker:
+                    source = root / f'fixture-{secrets.token_hex(4)}.gif'
+                    source.write_bytes(image)
+                    target = f'/sdcard/Download/{source.name}'
+                    subprocess.run([*adb, 'push', str(source), target], check=True)
+                    subprocess.run([*adb, 'shell', 'am', 'broadcast', '-a',
+                                    'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + target], check=True)
                 if options.android_check:
                     check = subprocess.run(
                         [sys.executable, str(options.android_check), options.android],
@@ -332,11 +361,11 @@ trusted_key_servers: []
                             # than relying on localpart resolution for the test.
                             'username': user,
                             'password': password,
-                            **({'playback': 'gif'} if options.animated_sticker else {}),
+                            **({'playback': 'gif', 'gif_name': source.name} if options.animated_sticker else {}),
                             **({'sticker_room': 'First pin'} if check_picker else {}),
                         }),
                         text=True,
-                        timeout=300 if check_picker else 180,
+                        timeout=420 if check_picker else 180,
                     )
                     if check.returncode:
                         raise SystemExit('Android fixture check failed.')
@@ -344,6 +373,8 @@ trusted_key_servers: []
                         if not received_sticker(sticker_room, checkpoint, sticker, reader):
                             raise SystemExit('Second device did not receive the expected Android sticker and metadata.')
                         print('Second device verified the Android m.sticker event, media URI and image metadata.')
+                    if options.animated_sticker:
+                        verify_encrypted_send(encrypted_room, checkpoint, reader)
                     print('Android fixture check passed.')
                     raise SystemExit(0)
                 print(f'Sign in at {homeserver_url} as room-tags-smoke.')
@@ -396,6 +427,8 @@ trusted_key_servers: []
                         assert request('GET', '/v3/pushrules/', token=reader) == rules_before
                         print('Sent a message to Quiet conversation from another account. Push rules are unchanged.')
             finally:
+                if target:
+                    subprocess.run([*adb, 'shell', 'rm', '-f', target], check=False)
                 subprocess.run([*adb, 'reverse', '--remove', adb_port], check=False)
     finally:
         process.terminate()

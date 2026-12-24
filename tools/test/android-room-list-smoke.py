@@ -33,7 +33,7 @@ def window_category(tree):
     return 'other window' if packages else 'empty tree'
 
 
-def nodes(serial, *, diagnose=False):
+def nodes(serial, *, diagnose=False, packages=(PACKAGE,)):
     for attempt in range(2):
         try:
             # Remove the previous dump so a failed refresh cannot return stale UI.
@@ -45,7 +45,7 @@ def nodes(serial, *, diagnose=False):
             tree = ET.fromstring(adb(serial, 'exec-out', 'cat', DUMP))
             if diagnose:
                 print(f'Android accessibility window: {window_category(tree)}')
-            return [node.attrib for node in tree.iter('node') if node.get('package') == PACKAGE]
+            return [node.attrib for node in tree.iter('node') if node.get('package') in packages]
         except (RuntimeError, ET.ParseError, subprocess.TimeoutExpired):
             if attempt == 0:
                 # Hosted emulators can briefly report offline while ADB restarts.
@@ -167,6 +167,26 @@ def check_picker(serial, room):
     raise RuntimeError('The shared sticker was unavailable in the picker')
 
 
+def send_encrypted_gif(serial, filename):
+    adb(serial, 'shell', 'input', 'keyevent', '4')
+    tap(serial, wait_for(serial, 'Encrypted GIF'))
+    tap(serial, wait_for(serial, 'Add emoji'))
+    tap(serial, wait_for(serial, 'GIF'))
+    tap(serial, wait_for(serial, 'Choose GIF from device'))
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        files = nodes(serial, packages=('com.android.documentsui', 'com.google.android.documentsui'))
+        item = find(files, filename)
+        if item:
+            tap(serial, item)
+            break
+        time.sleep(0.5)
+    else:
+        raise RuntimeError('DocumentsUI did not list the generated GIF')
+    tap(serial, wait_for(serial, 'Send message'))
+    check_playback(serial, 'outgoing GIF in encrypted room')
+
+
 def main():
     serial = sys.argv[1]
     fixture = json.load(sys.stdin)
@@ -200,6 +220,7 @@ def main():
                         tap(serial, wait_for(serial, room))
                         wait_for(serial, 'Add emoji')
                         check_playback(serial, kind)
+                    send_encrypted_gif(serial, fixture['gif_name'])
             return
         # F-Droid builds have no default push distributor. Dismiss this known
         # first-run warning so it cannot cover the seeded room list.
