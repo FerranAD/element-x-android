@@ -128,6 +128,32 @@ def wait_for(serial, selector):
     raise RuntimeError(f'Android did not show {selector}')
 
 
+def check_picker(serial, room):
+    tap(serial, wait_for(serial, room))
+    tap(serial, wait_for(serial, 'Add emoji'))
+    wait_for(serial, 'Emoji')
+    tap(serial, wait_for(serial, 'GIF'))
+    wait_for(serial, 'Choose GIF from device')
+    wait_for(serial, 'Enable online GIFs')
+    print('Android opened the GIF picker with online search disabled.')
+    tap(serial, wait_for(serial, 'Stickers'))
+    # The pack header and search controls can push the first row below the fold.
+    search = wait_for(serial, 'Search stickers')
+    left, top, right, bottom = map(int, re.findall(r'\d+', search['bounds']))
+    for attempt in range(8):
+        elements = nodes(serial)
+        sticker = find(elements, 'Smoke sticker')
+        if sticker:
+            tap(serial, sticker)
+            print('Android selected the shared sticker from the composer.')
+            return
+        if attempt >= 2:
+            x = str((left + right) // 2)
+            adb(serial, 'shell', 'input', 'swipe', x, str(bottom + 100), x, str(top), '350')
+        time.sleep(0.5)
+    raise RuntimeError('The shared sticker was unavailable in the picker')
+
+
 def main():
     global REDACTIONS
     serial = sys.argv[1]
@@ -154,6 +180,8 @@ def main():
         elements = nodes(serial)
         if all(find(elements, name) for name in ('First pin', 'Second pin', 'Normal conversation')):
             print('Android displayed the seeded Synapse rooms after password sign-in.')
+            if 'sticker_room' in fixture:
+                check_picker(serial, fixture['sticker_room'])
             return
         # F-Droid builds have no default push distributor. Dismiss this known
         # first-run warning so it cannot cover the seeded room list.

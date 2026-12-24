@@ -4,6 +4,12 @@
 
 # Element X Enhanced
 
+[Download the signed ARM64 APK](https://github.com/FerranAD/element-x-android/releases/latest/download/element-x-enhanced-arm64.apk) · [Install with Obtainium](#install-with-obtainium)
+
+Open **Add emoji** in a conversation to find **Emoji**, **Stickers** and **GIF**. You can choose a GIF from your phone immediately.
+For online search, [configure an HTTPS GIF catalogue](docs/gif-support.md#set-up-an-online-catalogue). See [sticker packs](docs/sticker-interoperability.md)
+and [pinned and low-priority chats](docs/chat-organisation.md) for the other fork features.
+
 Element X Enhanced is an unofficial fork of [Element X Android](https://github.com/element-hq/element-x-android), the Android [Matrix](https://matrix.org/) client developed by [Element](https://element.io/). The fork uses its own Android application ID and launcher icon. See [Android identity and service configuration](docs/android-identity.md).
 
 Compared to the previous-generation [Element Classic](https://github.com/element-hq/element-android), the application is a total rewrite, using the [Matrix Rust SDK](https://github.com/matrix-org/matrix-rust-sdk) underneath and targeting devices running Android 7+. The UI layer is written using [Jetpack Compose](https://developer.android.com/jetpack/compose), and the navigation is managed using [Appyx](https://github.com/bumble-tech/appyx).

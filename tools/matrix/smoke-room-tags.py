@@ -225,8 +225,10 @@ trusted_key_servers: []
         request('DELETE', f'{tag_paths[2]}/m.lowpriority', token=writer)
         assert request('GET', tag_paths[2], token=reader)['tags'] == {}
         print('Two-device Synapse smoke passed. Both favourite orders and low priority synced, push rules stayed the same, and low priority was removed.')
+        check_picker = bool(options.android_check and (options.stickers or options.animated_sticker))
         if options.stickers or options.animated_sticker:
-            sticker_room = request('POST', '/v3/createRoom', {'name': 'Sticker smoke room'}, writer)['room_id']
+            # Keep the three original rows visible even on small emulator screens.
+            sticker_room = rooms[0] if check_picker else request('POST', '/v3/createRoom', {'name': 'Sticker smoke room'}, writer)['room_id']
             sticker_room_path = f'/v3/rooms/{quote_segment(sticker_room)}'
             state_path, pack, sticker, image = seed_sticker_pack(sticker_room_path, writer)
             assert request('GET', state_path, token=reader) == pack
@@ -246,11 +248,11 @@ trusted_key_servers: []
             with urlopen(download, timeout=12) as result:
                 assert result.read() == image
             checkpoint = request('GET', '/v3/sync?timeout=0', token=reader)['next_batch']
-            if options.android:
+            if options.android and not check_picker:
                 _, _, source_sticker, _ = seed_sticker_pack(
                     sticker_room_path, writer, 'source', 'Source pack', 'Sticker to add',
                 )
-            else:
+            elif not options.android:
                 request('PUT', f'{sticker_room_path}/send/m.sticker/fixture', sticker, writer)
                 assert received_sticker(sticker_room, checkpoint, sticker, reader)
                 print('Synapse sticker smoke passed. The second device read the image pack, downloaded the original media, and received the sticker event.')
@@ -278,12 +280,17 @@ trusted_key_servers: []
                             # than relying on localpart resolution for the test.
                             'username': user,
                             'password': password,
+                            **({'sticker_room': 'First pin'} if check_picker else {}),
                         }),
                         text=True,
-                        timeout=180,
+                        timeout=300 if check_picker else 180,
                     )
                     if check.returncode:
                         raise SystemExit('Android fixture check failed.')
+                    if check_picker:
+                        if not received_sticker(sticker_room, checkpoint, sticker, reader):
+                            raise SystemExit('Second device did not receive the expected Android sticker and metadata.')
+                        print('Second device verified the Android m.sticker event, media URI and image metadata.')
                     print('Android fixture check passed.')
                     raise SystemExit(0)
                 print(f'Sign in at {homeserver_url} as room-tags-smoke.')

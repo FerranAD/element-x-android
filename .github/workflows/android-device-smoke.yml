@@ -20,6 +20,14 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"'
       - name: Build debug APK
         run: ./gradlew --no-daemon :app:assembleFdroidDebug
+      - name: Save installable development APK
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: element-x-enhanced-fdroid-debug
+          path: app/build/outputs/apk/fdroid/debug/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Enable KVM access
         run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
       - name: Install disposable Synapse fixture dependency
@@ -37,4 +45,4 @@ jobs:
           script: >-
             bash tools/test/android-launch-smoke.sh &&
             python3 tools/matrix/smoke-room-tags.py
-            --android emulator-5554 --android-check tools/test/android-room-list-smoke.py
+            --animated-sticker --android emulator-5554 --android-check tools/test/android-room-list-smoke.py
