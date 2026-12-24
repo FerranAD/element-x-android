@@ -61,6 +61,8 @@ jobs:
           arch: x86_64
           disable-animations: false
           script: >-
+            adb shell svc power stayon true &&
             bash tools/test/android-launch-smoke.sh &&
+            adb shell pm grant com.github.ferranad.elementx.debug android.permission.POST_NOTIFICATIONS &&
             python3 tools/matrix/smoke-room-tags.py
             --animated-sticker --android emulator-5554 --android-check tools/test/android-room-list-smoke.py

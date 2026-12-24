@@ -21,7 +21,19 @@ def adb(serial, *args):
     return result.stdout
 
 
-def nodes(serial):
+def window_category(tree):
+    # Report only fixed categories, never foreground package names or labels.
+    packages = {node.get('package') for node in tree.iter('node')}
+    if PACKAGE in packages:
+        return 'fork'
+    if packages & {'com.android.permissioncontroller', 'com.google.android.permissioncontroller'}:
+        return 'permission prompt'
+    if 'com.android.systemui' in packages:
+        return 'system UI'
+    return 'other window' if packages else 'empty tree'
+
+
+def nodes(serial, *, diagnose=False):
     for attempt in range(2):
         try:
             # Remove the previous dump so a failed refresh cannot return stale UI.
@@ -31,6 +43,8 @@ def nodes(serial):
         try:
             adb(serial, 'shell', 'uiautomator', 'dump', DUMP)
             tree = ET.fromstring(adb(serial, 'exec-out', 'cat', DUMP))
+            if diagnose:
+                print(f'Android accessibility window: {window_category(tree)}')
             return [node.attrib for node in tree.iter('node') if node.get('package') == PACKAGE]
         except (RuntimeError, ET.ParseError, subprocess.TimeoutExpired):
             if attempt == 0:
@@ -47,6 +61,8 @@ def nodes(serial):
                 except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
                     pass
                 time.sleep(0.5)
+    if diagnose:
+        print('Android accessibility dump unavailable after retry')
     return []
 
 
@@ -84,7 +100,7 @@ def wait_for(serial, selector):
         if node is not None:
             return node
         time.sleep(0.5)
-    report_controls(nodes(serial))
+    report_controls(nodes(serial, diagnose=True))
     raise RuntimeError(f'Android did not show {selector}')
 
 
@@ -203,7 +219,7 @@ def main():
                 tap(serial, node)
                 break
         time.sleep(0.5)
-    report_controls(nodes(serial))
+    report_controls(nodes(serial, diagnose=True))
     raise RuntimeError('Android did not display the seeded Synapse rooms')
 
 
