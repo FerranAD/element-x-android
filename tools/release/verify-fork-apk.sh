@@ -44,4 +44,18 @@ fi
 
 "$build_tools/zipalign" -c -P 16 4 "$apk" || fail "APK is not aligned for 16 KiB native library pages."
 
+# ZIP alignment alone cannot detect an SDK built for 4 KiB pages.
+library=$(mktemp)
+trap 'rm -f "$library"' EXIT
+while IFS= read -r entry; do
+    [[ $entry == lib/arm64-v8a/*.so ]] || continue
+    unzip -p "$apk" "$entry" > "$library"
+    headers=$(LC_ALL=C readelf -lW "$library")
+    alignments=$(awk '$1 == "LOAD" { print $NF }' <<< "$headers")
+    while IFS= read -r alignment; do
+        [[ $alignment =~ ^0x[[:xdigit:]]+$ ]] && (( alignment >= 16384 )) ||
+            fail "Missing or insufficient ELF LOAD alignment in $entry."
+    done <<< "$alignments"
+done <<< "$entries"
+
 printf 'Verified com.github.ferranad.elementx %s (%s) with certificate %s\n' "$version_name" "$version_code" "$expected_cert"
