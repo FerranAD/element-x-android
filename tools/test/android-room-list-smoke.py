@@ -2,6 +2,7 @@
 """Sign in to the disposable Synapse fixture and wait for its seeded rooms."""
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -167,9 +168,46 @@ def check_picker(serial, room):
     raise RuntimeError('The shared sticker was unavailable in the picker')
 
 
+def fixture_position(screen):
+    # Photo Picker may expose only the date, with no filename or Browse action.
+    # Require a single large, solid patch matching a generated animation frame.
+    grid = screen.convert('RGB').resize((96, 160), resample=0)
+    for colour in ((234, 37, 107), (25, 206, 222)):
+        points = [(x, y) for y in range(grid.height) for x in range(grid.width)
+                  if all(abs(a - b) <= 8 for a, b in zip(grid.getpixel((x, y)), colour))]
+        if len(points) < 120:
+            continue
+        xs, ys = zip(*points)
+        width = max(xs) - min(xs) + 1
+        height = max(ys) - min(ys) + 1
+        if min(width, height) >= 10 and len(points) >= width * height * 0.75:
+            return ((min(xs) + max(xs) + 1) * screen.width // (2 * grid.width),
+                    (min(ys) + max(ys) + 1) * screen.height // (2 * grid.height))
+    return None
+
+
+def select_emulator_thumbnail(serial, filename):
+    # Never use visual selection on a developer's device.
+    if os.getenv('GITHUB_ACTIONS') != 'true' or serial != 'emulator-5554':
+        return False
+    from io import BytesIO
+    from PIL import Image
+
+    rows = adb(serial, 'shell', 'content', 'query', '--uri', 'content://media/external/images/media',
+               '--projection', '_display_name').decode().strip()
+    if rows != f'Row: 0 _display_name={filename}':
+        return False
+    with Image.open(BytesIO(adb(serial, 'exec-out', 'screencap', '-p'))) as screen:
+        position = fixture_position(screen)
+    if not position:
+        return False
+    adb(serial, 'shell', 'input', 'tap', *map(str, position))
+    return True
+
+
 def select_fixture(serial, filename):
-    # ACTION_GET_CONTENT can open the photo picker first. Use Browse to
-    # reach named documents instead of guessing which thumbnail to send.
+    # Prefer named documents. ACTION_GET_CONTENT can open the photo picker
+    # first, so also support its Browse action.
     documents = ('com.android.documentsui', 'com.google.android.documentsui')
     photos = ('com.android.providers.media.module', 'com.google.android.providers.media.module',
               'com.android.photopicker', 'com.google.android.photopicker')
@@ -184,6 +222,8 @@ def select_fixture(serial, filename):
         ), None)
         if item:
             tap(serial, item)
+            return
+        if select_emulator_thumbnail(serial, filename):
             return
         controls = ('Downloads', 'Show roots', 'menu_list') if docs else ('Browse', 'More options')
         for label in controls:
