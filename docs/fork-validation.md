@@ -139,3 +139,9 @@ On commit `5efe234058`, hosted run [51208627042](https://github.com/FerranAD/ele
 Hosted API 36 device run [51211924876](https://github.com/FerranAD/element-x-android/actions/runs/51211924876) built and installed commit `248e5053c0`. The two-device Synapse tag and push-rule smoke passed, but the Android fixture check timed out again. Its privacy-safe UI snapshot showed the username and password fields still visible, with `login-continue` focused. The app therefore had not reached the room list; authentication submission or rejection remains unresolved. The log also contained transient empty UIAutomator dumps during startup, as in the earlier run. The structural snapshot did not expose a credential value.
 
 Device run [51214188703](https://github.com/FerranAD/element-x-android/actions/runs/51214188703) tested commit `1b4100ce4d`, which taps the login Continue button after entering the password instead of sending Enter. The Synapse tag and push-rule smoke passed. The Android check failed earlier, while waiting for the password field after username entry; the structural snapshot showed only the username field. The login transition remains unresolved, and the later explicit Continue action was not reached in this run.
+
+### Repeating the Android smoke test
+
+Leave the source run empty for a fresh debug build. To retry with updated test scripts on develop, use
+`gh workflow run android-device-smoke.yml --ref develop -f source_run=RUN_ID` with the numeric ID of a develop smoke run that uploaded its APK within the last seven days.
+The emulator job can have failed. The workflow checks the original commit against the current commit and rejects changes outside the test, documentation, release tooling and workflow paths. If the artifact expired or the comparison fails, omit the input to rebuild.
