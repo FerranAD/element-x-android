@@ -10,7 +10,15 @@ import time
 import xml.etree.ElementTree as ET
 
 PACKAGE = 'com.github.ferranad.elementx.debug'
-DUMP = '/data/local/tmp/fork-room-list.xml'
+# Capture a fresh tree in one ADB call and clean up even on dump failure.
+DUMP_COMMAND = """
+umask 077
+file=$(mktemp /data/local/tmp/fork-room-list.XXXXXX) || exit 1
+trap 'rm -f "$file"' EXIT
+uiautomator dump "$file" >/dev/null 2>&1 || exit 2
+test -s "$file" || exit 3
+cat "$file"
+"""
 
 
 def adb(serial, *args):
@@ -43,17 +51,23 @@ def window_category(tree):
 def nodes(serial, *, diagnose=False, packages=(PACKAGE,)):
     for attempt in range(2):
         try:
-            # Remove the previous dump so a failed refresh cannot return stale UI.
-            adb(serial, 'shell', 'unlink', DUMP)
-        except RuntimeError:
-            pass
-        try:
-            adb(serial, 'shell', 'uiautomator', 'dump', DUMP)
-            tree = ET.fromstring(adb(serial, 'exec-out', 'cat', DUMP))
+            tree = ET.fromstring(adb(serial, 'shell', DUMP_COMMAND))
             if diagnose:
                 print(f'Android accessibility window: {window_category(tree)}')
             return [node.attrib for node in tree.iter('node') if node.get('package') in packages]
-        except (RuntimeError, ET.ParseError, subprocess.TimeoutExpired):
+        except (RuntimeError, ET.ParseError, subprocess.TimeoutExpired) as error:
+            if diagnose:
+                if isinstance(error, ET.ParseError):
+                    reason = 'invalid XML'
+                elif isinstance(error, subprocess.TimeoutExpired):
+                    reason = 'dump timed out'
+                else:
+                    try:
+                        online = adb(serial, 'get-state').strip() == b'device'
+                    except (RuntimeError, subprocess.TimeoutExpired):
+                        online = False
+                    reason = 'dump failed on connected device' if online else 'device unavailable'
+                print(f'Accessibility attempt {attempt + 1} failed ({reason})')
             if attempt == 0:
                 # Hosted emulators can briefly report offline while ADB restarts.
                 # Wait once for the device instead of treating that as an empty UI.
