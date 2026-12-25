@@ -350,9 +350,27 @@ def main():
     tap(serial, wait_for(serial, 'login-continue'))
     submit_login(serial, fixture)
     retried = False
+    resumed = False
+    empty_since = None
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         elements = nodes(serial)
+        if elements:
+            empty_since = None
+        elif not resumed:
+            # A busy first sync can prevent UIAutomator from observing an idle
+            # window. Reattach to the existing task once, preserving its session.
+            if empty_since is None:
+                empty_since = time.monotonic()
+            elif time.monotonic() - empty_since >= 15:
+                print('No application nodes after login. Resuming the existing task once.')
+                adb(serial, 'shell', 'input', 'keyevent', 'KEYCODE_HOME')
+                time.sleep(1)
+                adb(serial, 'shell', 'am', 'start', '-a', 'android.intent.action.MAIN',
+                    '-c', 'android.intent.category.LAUNCHER', '-f', '0x10200000', '-p', PACKAGE)
+                resumed = True
+                deadline = time.monotonic() + 60
+                continue
         if all(find(elements, name) for name in ('First pin', 'Second pin', 'Normal conversation')):
             print('Android displayed the seeded Synapse rooms after password sign-in.')
             if 'sticker_room' in fixture:
