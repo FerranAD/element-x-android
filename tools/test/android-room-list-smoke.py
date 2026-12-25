@@ -192,7 +192,32 @@ def fixture_position(screen):
     return None
 
 
-def select_emulator_thumbnail(serial, filename, diagnostics):
+def photo_candidate(elements):
+    # The system picker may protect its surface from screenshots. Its grid
+    # exposes either a labelled cell or a thumbnail inside the clickable cell.
+    labelled = []
+    cells = []
+    for node in elements:
+        if node.get('enabled') != 'true':
+            continue
+        coords = list(map(int, re.findall(r'-?\d+', node.get('bounds', ''))))
+        if len(coords) != 4:
+            continue
+        left, top, right, bottom = coords
+        w, h = right - left, bottom - top
+        if min(left, top) < 0 or min(w, h) < 120 or abs(w - h) > max(w, h) * 0.2:
+            continue
+        description = node.get('content-desc', '').lower()
+        if (node.get('resource-id', '').endswith('/icon_thumbnail')
+                or re.search(r'\b(gif|photo taken|image taken|animated image)\b', description)):
+            labelled.append(node)
+        elif node.get('clickable') == 'true' and node.get('long-clickable') == 'true':
+            cells.append(node)
+    candidates = labelled or cells
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def select_emulator_thumbnail(serial, filename, diagnostics, photos):
     # Never use visual selection on a developer's device.
     if os.getenv('GITHUB_ACTIONS') != 'true' or serial != 'emulator-5554':
         return False
@@ -204,6 +229,12 @@ def select_emulator_thumbnail(serial, filename, diagnostics):
     if rows != f'Row: 0 _display_name={filename}':
         diagnostics.add('fixture among multiple images' if filename in rows else 'fixture not indexed')
         return False
+    candidate = photo_candidate(photos)
+    if candidate:
+        tap(serial, candidate)
+        print('Selected the sole indexed fixture via the photo picker grid.')
+        return True
+    diagnostics.add('no unique photo cell' if photos else 'no photo nodes')
     with Image.open(BytesIO(adb(serial, 'exec-out', 'screencap', '-p'))) as screen:
         position = fixture_position(screen)
     if not position:
@@ -233,11 +264,12 @@ def select_fixture(serial, filename):
         if item:
             tap(serial, item)
             return
-        if select_emulator_thumbnail(serial, filename, diagnostics):
+        photo_nodes = [node for node in files if node.get('package') in photos]
+        if select_emulator_thumbnail(serial, filename, diagnostics, photo_nodes):
             return
         if docs:
             controls = ('Downloads', 'Show roots', 'menu_list')
-        elif any(node.get('package') in photos for node in files):
+        elif photo_nodes:
             controls = ('Got it', 'Browse', 'More options', 'Browse files')
         else:
             controls = ('Files', 'Just once') if 'Files' in actions else ('Files',)
