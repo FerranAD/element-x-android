@@ -340,13 +340,26 @@ def login_dialog(elements):
     return None
 
 
+def enter_homeserver(serial, address):
+    tap(serial, wait_for(serial, 'change_server-server'))
+    for attempt in range(2):
+        if attempt == 0:
+            adb(serial, 'shell', 'input', 'keycombination', '113', '29')
+        else:
+            # Older emulator keyboards may leave the default server in place.
+            adb(serial, 'shell', 'input', 'keyevent', 'KEYCODE_MOVE_END', *(['KEYCODE_DEL'] * 80))
+        adb(serial, 'shell', 'input', 'text', address)
+        elements = nodes(serial)
+        if any(node.get('text') == address for node in elements):
+            return
+    raise RuntimeError('Could not confirm the disposable homeserver address before login')
+
+
 def main():
     serial = sys.argv[1]
     fixture = json.load(sys.stdin)
     tap(serial, wait_for(serial, 'Sign in manually'))
-    tap(serial, wait_for(serial, 'change_server-server'))
-    adb(serial, 'shell', 'input', 'keycombination', '113', '29')
-    adb(serial, 'shell', 'input', 'text', fixture['homeserver'])
+    enter_homeserver(serial, fixture['homeserver'])
     tap(serial, wait_for(serial, 'login-continue'))
     submit_login(serial, fixture)
     retried = False
