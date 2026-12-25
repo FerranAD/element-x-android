@@ -167,22 +167,45 @@ def check_picker(serial, room):
     raise RuntimeError('The shared sticker was unavailable in the picker')
 
 
+def select_fixture(serial, filename):
+    # ACTION_GET_CONTENT can open the photo picker first. Use Browse to
+    # reach named documents instead of guessing which thumbnail to send.
+    documents = ('com.android.documentsui', 'com.google.android.documentsui')
+    photos = ('com.android.providers.media.module', 'com.google.android.providers.media.module',
+              'com.android.photopicker', 'com.google.android.photopicker')
+    actions = set()
+    deadline = time.monotonic() + 40
+    while time.monotonic() < deadline:
+        files = nodes(serial, packages=documents + photos)
+        docs = [node for node in files if node.get('package') in documents]
+        item = find(docs, filename) or next((
+            node for node in docs if node.get('enabled') == 'true'
+            and node.get('content-desc', '').startswith(filename + ',')
+        ), None)
+        if item:
+            tap(serial, item)
+            return
+        controls = ('Downloads', 'Show roots', 'menu_list') if docs else ('Browse', 'More options')
+        for label in controls:
+            control = find(files, label)
+            if control and label not in actions:
+                actions.add(label)
+                if label == 'Downloads':
+                    actions.add('Show roots')
+                tap(serial, control)
+                break
+        time.sleep(0.5)
+    nodes(serial, diagnose=True)
+    raise RuntimeError(f'Generated GIF unavailable after picker actions {sorted(actions)}')
+
+
 def send_encrypted_gif(serial, filename):
     adb(serial, 'shell', 'input', 'keyevent', '4')
     tap(serial, wait_for(serial, 'Encrypted GIF'))
     tap(serial, wait_for(serial, 'Add emoji'))
     tap(serial, wait_for(serial, 'GIF'))
     tap(serial, wait_for(serial, 'Choose GIF from device'))
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        files = nodes(serial, packages=('com.android.documentsui', 'com.google.android.documentsui'))
-        item = find(files, filename)
-        if item:
-            tap(serial, item)
-            break
-        time.sleep(0.5)
-    else:
-        raise RuntimeError('DocumentsUI did not list the generated GIF')
+    select_fixture(serial, filename)
     tap(serial, wait_for(serial, 'Send message'))
     check_playback(serial, 'outgoing GIF in encrypted room')
 
