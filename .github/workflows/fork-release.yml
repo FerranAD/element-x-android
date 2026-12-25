@@ -169,6 +169,9 @@ jobs:
           if [[ -n "$latest" ]]; then
             notes_start+=(--notes-start-tag "$latest")
           fi
-          gh release create "$RELEASE_TAG" element-x-enhanced-arm64.apk SHA256SUMS signing-certificate-sha256.txt upstream-baseline.txt \
-            --target "$(git rev-parse HEAD)" --title "Element X Enhanced ${RELEASE_TAG#enhanced-v}" --generate-notes \
+          title="Element X Enhanced ${RELEASE_TAG#enhanced-v}"
+          apk=element-x-enhanced-arm64.apk
+          python3 tools/release/check-obtainium.py "$RELEASE_TAG" "$title" "$apk"
+          gh release create "$RELEASE_TAG" "$apk" SHA256SUMS signing-certificate-sha256.txt upstream-baseline.txt \
+            --target "$(git rev-parse HEAD)" --title "$title" --generate-notes \
             --notes "Upstream baseline: $upstream_tag. This is an unofficial Element X Android fork." "${notes_start[@]}"

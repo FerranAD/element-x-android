@@ -25,6 +25,8 @@ On `8230f29d66`, [run 51547966395](https://github.com/FerranAD/element-x-android
 
 [Run 51549900455](https://github.com/FerranAD/element-x-android/actions/runs/51549900455) verified a full GIF loop on API 36 for a Matrix v2 encrypted attachment in a third room. The disposable fixture uploaded ciphertext and placed the file descriptor in an unencrypted event. This covers Android attachment decryption and playback. It leaves Megolm sending and recipient session key exchange unverified.
 
+Before publication, the release workflow runs `python3 tools/release/check-obtainium.py enhanced-v26.12.0 "Element X Enhanced 26.12.0" element-x-enhanced-arm64.apk` with the candidate tag, title and APK filename. This checks the README link, repository, package, stable channel and release filters using Python regular expressions. Device testing still covers Obtainium’s own matching and installation behaviour.
+
 The README import link decodes to the same settings as `docs/obtainium.json`. A host-side check applied those filters to the live GitHub release metadata and selected version `26.12.0` and its ARM64 APK. A synthetic `26.12.1` fixture also selected the ARM64 asset, with drafts, prereleases, and unrelated titles excluded. Obtainium installation and update behaviour still require the Android app checks above.
 
 | Area | Verified result |
