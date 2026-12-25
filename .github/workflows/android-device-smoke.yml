@@ -3,6 +3,11 @@ name: Android device smoke test
 on:
   workflow_dispatch:
     inputs:
+      api_level:
+        description: Android API level for the media picker and encrypted delivery checks
+        type: choice
+        default: '36'
+        options: ['36', '32']
       source_run:
         description: Optional develop smoke run ID to reuse its debug APK for fixture-only changes
         type: string
@@ -76,13 +81,14 @@ jobs:
       - name: Install and launch the fork
         uses: ReactiveCircus/android-emulator-runner@324029e2f414c084d8b15ba075288885e74aef9c # v2.34.0
         with:
-          api-level: 36
+          api-level: ${{ inputs.api_level }}
           target: google_apis
           arch: x86_64
           disable-animations: false
           script: >-
             adb shell svc power stayon true &&
             bash tools/test/android-launch-smoke.sh &&
-            adb shell pm grant com.github.ferranad.elementx.debug android.permission.POST_NOTIFICATIONS &&
+            (test "${{ inputs.api_level }}" = 32 ||
+            adb shell pm grant com.github.ferranad.elementx.debug android.permission.POST_NOTIFICATIONS) &&
             python3 tools/matrix/smoke-room-tags.py
             --animated-sticker --android emulator-5554 --android-check tools/test/android-room-list-smoke.py
