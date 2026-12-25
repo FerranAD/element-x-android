@@ -23,6 +23,32 @@ async def prepare_recipient(server, account, room):
         await client.close()
 
 
+def verify_image(event, original, download):
+    content = event.source['content']
+    info = content['info']
+    width = int.from_bytes(original[6:8], 'little')
+    height = int.from_bytes(original[8:10], 'little')
+    if (info.get('w'), info.get('h'), info.get('size')) != (width, height, len(original)):
+        raise RuntimeError('Incorrect GIF dimensions or byte count')
+    if 'url' in content or 'thumbnail_url' in info:
+        raise RuntimeError('Unexpected plaintext media reference in encrypted GIF')
+
+    def recover(descriptor, limit):
+        url = descriptor['url']
+        if not url.startswith('mxc://localhost/'):
+            raise RuntimeError('Expected media on the disposable homeserver')
+        media_id = quote(url.removeprefix('mxc://localhost/'), safe='')
+        ciphertext = download(media_id, limit)
+        if not ciphertext or len(ciphertext) > limit:
+            raise RuntimeError('Unexpected encrypted media size')
+        return decrypt_attachment(ciphertext, descriptor['key']['k'], descriptor['hashes']['sha256'], descriptor['iv'])
+
+    if recover(content['file'], len(original)) != original:
+        raise RuntimeError('Received GIF differs from the original')
+    if 'thumbnail_file' in info:
+        recover(info['thumbnail_file'], 1024 * 1024)
+
+
 async def verify_recipient(client, room, sender, original, download):
     try:
         for _ in range(15):
@@ -37,13 +63,7 @@ async def verify_recipient(client, room, sender, original, download):
                     continue
                 if not event.decrypted or event.mimetype != 'image/gif':
                     raise RuntimeError('Expected a Megolm-encrypted GIF')
-                if not event.url.startswith('mxc://localhost/'):
-                    raise RuntimeError('Expected media on the disposable homeserver')
-                media_id = quote(event.url.removeprefix('mxc://localhost/'), safe='')
-                ciphertext = download(media_id, client.access_token)
-                image = decrypt_attachment(ciphertext, event.key['k'], event.hashes['sha256'], event.iv)
-                if image != original:
-                    raise RuntimeError('Received GIF differs from the original')
+                verify_image(event, original, lambda media_id, limit: download(media_id, client.access_token, limit))
                 print('Independent recipient decrypted the Megolm image and recovered the original GIF bytes.')
                 return
         raise RuntimeError('Recipient could not decrypt the GIF event')

@@ -384,11 +384,11 @@ trusted_key_servers: []
                     if options.animated_sticker:
                         verify_encrypted_send(encrypted_room, checkpoint, reader)
 
-                        def download_gif(media_id, token):
+                        def download_gif(media_id, token, limit):
                             media = Request(f'{base}/v1/media/download/localhost/{media_id}',
                                             headers={'Authorization': f'Bearer {token}'})
                             with urlopen(media, timeout=12) as result:
-                                return result.read(len(image) + 1)
+                                return result.read(limit + 1)
 
                         asyncio.run(verify_recipient(recipient, encrypted_room, user, image, download_gif))
                     print('Android fixture check passed.')
