@@ -29,6 +29,12 @@ def window_category(tree):
         return 'fork'
     if packages & {'com.android.permissioncontroller', 'com.google.android.permissioncontroller'}:
         return 'permission prompt'
+    if packages & {'com.android.documentsui', 'com.google.android.documentsui'}:
+        return 'document picker'
+    if any('photopicker' in name or 'providers.media' in name for name in packages if name):
+        return 'photo picker'
+    if packages & {'android', 'com.android.intentresolver', 'com.google.android.intentresolver'}:
+        return 'system dialog or intent resolver'
     if 'com.android.systemui' in packages:
         return 'system UI'
     return 'other window' if packages else 'empty tree'
@@ -186,7 +192,7 @@ def fixture_position(screen):
     return None
 
 
-def select_emulator_thumbnail(serial, filename):
+def select_emulator_thumbnail(serial, filename, diagnostics):
     # Never use visual selection on a developer's device.
     if os.getenv('GITHUB_ACTIONS') != 'true' or serial != 'emulator-5554':
         return False
@@ -196,10 +202,12 @@ def select_emulator_thumbnail(serial, filename):
     rows = adb(serial, 'shell', 'content', 'query', '--uri', 'content://media/external/images/media',
                '--projection', '_display_name').decode().strip()
     if rows != f'Row: 0 _display_name={filename}':
+        diagnostics.add('fixture among multiple images' if filename in rows else 'fixture not indexed')
         return False
     with Image.open(BytesIO(adb(serial, 'exec-out', 'screencap', '-p'))) as screen:
         position = fixture_position(screen)
     if not position:
+        diagnostics.add("indexed without matching thumbnail")
         return False
     adb(serial, 'shell', 'input', 'tap', *map(str, position))
     return True
@@ -211,10 +219,12 @@ def select_fixture(serial, filename):
     documents = ('com.android.documentsui', 'com.google.android.documentsui')
     photos = ('com.android.providers.media.module', 'com.google.android.providers.media.module',
               'com.android.photopicker', 'com.google.android.photopicker')
+    resolver = ('android', 'com.android.intentresolver', 'com.google.android.intentresolver')
+    diagnostics = set()
     actions = set()
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:
-        files = nodes(serial, packages=documents + photos)
+        files = nodes(serial, packages=documents + photos + resolver)
         docs = [node for node in files if node.get('package') in documents]
         item = find(docs, filename) or next((
             node for node in docs if node.get('enabled') == 'true'
@@ -223,9 +233,14 @@ def select_fixture(serial, filename):
         if item:
             tap(serial, item)
             return
-        if select_emulator_thumbnail(serial, filename):
+        if select_emulator_thumbnail(serial, filename, diagnostics):
             return
-        controls = ('Downloads', 'Show roots', 'menu_list') if docs else ('Browse', 'More options')
+        if docs:
+            controls = ('Downloads', 'Show roots', 'menu_list')
+        elif any(node.get('package') in photos for node in files):
+            controls = ('Got it', 'Browse', 'More options', 'Browse files')
+        else:
+            controls = ('Files', 'Just once') if 'Files' in actions else ('Files',)
         for label in controls:
             control = find(files, label)
             if control and label not in actions:
@@ -236,6 +251,7 @@ def select_fixture(serial, filename):
                 break
         time.sleep(0.5)
     nodes(serial, diagnose=True)
+    print(f'Picker checks: {sorted(diagnostics)}')
     raise RuntimeError(f'Generated GIF unavailable after picker actions {sorted(actions)}')
 
 
