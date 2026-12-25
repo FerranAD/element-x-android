@@ -250,6 +250,34 @@ def send_encrypted_gif(serial, filename):
     check_playback(serial, 'outgoing GIF in encrypted room')
 
 
+def submit_login(serial, fixture, *, replace=False):
+    tap(serial, wait_for(serial, 'login-email_username'))
+    if replace:
+        adb(serial, 'shell', 'input', 'keycombination', '113', '29')
+    adb(serial, 'shell', 'input', 'text', fixture['username'])
+    # The password field is below the visible username field. The login form
+    # handles Tab by moving focus to the next field and bringing it into view.
+    adb(serial, 'shell', 'input', 'keyevent', '61')
+    tap(serial, wait_for(serial, 'login-password'))
+    if replace:
+        adb(serial, 'shell', 'input', 'keycombination', '113', '29')
+    adb(serial, 'shell', 'input', 'text', fixture['password'])
+    # Hide the keyboard so the footer submit button is exposed to UIAutomator.
+    adb(serial, 'shell', 'input', 'keyevent', '4')
+    tap(serial, wait_for(serial, 'login-continue'))
+
+
+def login_dialog(elements):
+    # Only classify known prompts. Never print arbitrary dialog text.
+    for node in elements:
+        for label in (node.get('text', ''), node.get('content-desc', '')):
+            if 'Incorrect username and/or password' in label:
+                return 'invalid credentials'
+            if 'No distributors available' in label:
+                return 'missing distributor'
+    return None
+
+
 def main():
     serial = sys.argv[1]
     fixture = json.load(sys.stdin)
@@ -258,17 +286,8 @@ def main():
     adb(serial, 'shell', 'input', 'keycombination', '113', '29')
     adb(serial, 'shell', 'input', 'text', fixture['homeserver'])
     tap(serial, wait_for(serial, 'login-continue'))
-    tap(serial, wait_for(serial, 'login-email_username'))
-    adb(serial, 'shell', 'input', 'text', fixture['username'])
-    # The password field is below the visible username field. The login form
-    # handles Tab by moving focus to the next field and bringing it into view.
-    adb(serial, 'shell', 'input', 'keyevent', '61')
-    tap(serial, wait_for(serial, 'login-password'))
-    adb(serial, 'shell', 'input', 'text', fixture['password'])
-    # Hide the keyboard so the footer submit button is exposed to UIAutomator.
-    adb(serial, 'shell', 'input', 'keyevent', '4')
-    tap(serial, wait_for(serial, 'login-continue'))
-
+    submit_login(serial, fixture)
+    retried = False
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         elements = nodes(serial)
@@ -285,18 +304,24 @@ def main():
                         check_playback(serial, kind)
                     send_encrypted_gif(serial, fixture['gif_name'])
             return
-        # F-Droid builds have no default push distributor. Dismiss this known
-        # first-run warning so it cannot cover the seeded room list.
-        notification_warning = any(
-            'No distributors available.' in (node.get('text') or node.get('content-desc') or '')
-            for node in elements
-        )
-        if notification_warning:
-            node = find(elements, 'OK')
-            if node is not None:
-                tap(serial, node)
+        dialog = login_dialog(elements)
+        if dialog:
+            button = find(elements, 'OK')
+            if button is None:
                 time.sleep(0.5)
                 continue
+            if dialog == 'invalid credentials':
+                if retried:
+                    raise RuntimeError('Disposable Synapse login rejected after retry')
+                print('Disposable login rejected. Replacing both fields once.')
+                tap(serial, button)
+                submit_login(serial, fixture, replace=True)
+                retried = True
+                deadline = time.monotonic() + 60
+            else:
+                tap(serial, button)
+            time.sleep(0.5)
+            continue
         for label in ('Not now', 'Skip verification', 'Skip', 'Close'):
             node = find(elements, label)
             if node is not None:
